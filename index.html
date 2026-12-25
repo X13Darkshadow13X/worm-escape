@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORM ESCAPE</title>
+<style>
+body{margin:0;overflow:hidden;background:#10150e;font-family:Arial;color:white}
+#hud{position:absolute;top:20px;left:20px;z-index:2}
+h1{letter-spacing:5px;color:#d7d99a}
+#info{color:#ddd}
+#start{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;background:#202b19;padding:30px;text-align:center;border:1px solid #a9b46b;border-radius:15px}
+button{padding:12px 25px;background:#b4c36b;border:0;border-radius:7px;font-weight:bold;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="hud"><h1>WORM ESCAPE</h1><div id="info">Leben: ❤️❤️❤️ | WASD zum Bewegen</div></div>
+<div id="start"><h2>WORM ESCAPE</h2><p>Entkomme aus dem Labor!</p><button onclick="startGame()">SPIELEN</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x10150e);
+scene.fog=new THREE.Fog(0x10150e,25,65);
+
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.1,100);
+camera.position.set(0,18,24);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc6d6a0,0x252015,2));
+const light=new THREE.DirectionalLight(0xffe7b0,3);
+light.position.set(-8,15,8);
+light.castShadow=true;
+scene.add(light);
+
+const dish=new THREE.Mesh(
+ new THREE.CylinderGeometry(13,13,0.7,96),
+ new THREE.MeshStandardMaterial({color:0x718052,roughness:0.8})
+);
+dish.position.y=-0.5;
+dish.receiveShadow=true;
+scene.add(dish);
+
+const rim=new THREE.Mesh(
+ new THREE.TorusGeometry(13,0.35,16,100),
+ new THREE.MeshStandardMaterial({color:0x9ba58a,metalness:0.6,roughness:0.25})
+);
+rim.rotation.x=Math.PI/2;
+rim.position.y=-0.1;
+scene.add(rim);
+
+const floor=new THREE.Mesh(
+ new THREE.CircleGeometry(12.7,96),
+ new THREE.MeshStandardMaterial({color:0x56643b,roughness:0.95})
+);
+floor.rotation.x=-Math.PI/2;
+floor.position.y=-0.12;
+scene.add(floor);
+
+// Kleine Kolonien im Nährboden
+for(let i=0;i<100;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=Math.random()*11.5;
+ const s=0.08+Math.random()*0.22;
+ const m=new THREE.Mesh(
+  new THREE.SphereGeometry(s,10,8),
+  new THREE.MeshStandardMaterial({color:[0x9a9a55,0x777b42,0xb0a66b][i%3]})
+ );
+ m.position.set(Math.cos(a)*r,0.02,Math.sin(a)*r);
+ m.scale.y=0.35;
+ scene.add(m);
+}
+
+// Wurm aus mehreren Segmenten
+const worm=new THREE.Group();
+scene.add(worm);
+const segments=[];
+for(let i=0;i<9;i++){
+ const s=new THREE.Mesh(
+  new THREE.SphereGeometry(0.32-i*0.014,16,12),
+  new THREE.MeshStandardMaterial({color:i%2?0xd5bd65:0xe4cf80,roughness:0.8})
+ );
+ s.position.set(0,0.18,i*0.28);
+ worm.add(s);
+ segments.push(s);
+}
+const head=new THREE.Mesh(
+ new THREE.SphereGeometry(0.36,20,16),
+ new THREE.MeshStandardMaterial({color:0xe9d58a})
+);
+head.position.set(0,0.18,-0.1);
+worm.add(head);
+
+let keys={};
+let running=false;
+let lives=3;
+let time=0;
+let danger=0;
+
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+const tweezers=new THREE.Group();
+scene.add(tweezers);
+function makeArm(x){
+ const arm=new THREE.Mesh(
+  new THREE.BoxGeometry(0.28,0.3,5),
+  new THREE.MeshStandardMaterial({color:0x9b9d91,metalness:0.8,roughness:0.25})
+ );
+ arm.position.set(x,0,0);
+ tweezers.add(arm);
+}
+makeArm(-0.35);makeArm(0.35);
+tweezers.position.set(7,5,-7);
+
+function startGame(){
+ document.getElementById('start').style.display='none';
+ running=true;
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=0.016;
+ if(running){
+  time+=dt;
+  let speed=0.11;
+  if(keys.w||keys.arrowup)worm.position.z-=speed;
+  if(keys.s||keys.arrowdown)worm.position.z+=speed;
+  if(keys.a||keys.arrowleft)worm.position.x-=speed;
+  if(keys.d||keys.arrowright)worm.position.x+=speed;
+
+  const distance=Math.hypot(worm.position.x,worm.position.z);
+  if(distance>11.8){
+   worm.position.x*=11.8/distance;
+   worm.position.z*=11.8/distance;
+  }
+
+  worm.rotation.y=Math.atan2(
+   (keys.a||keys.arrowleft)?-1:(keys.d||keys.arrowright)?1:0,
+   (keys.w||keys.arrowup)?-1:(keys.s||keys.arrowdown)?1:0
+  );
+
+  segments.forEach((s,i)=>{
+   s.position.x=Math.sin(time*5-i*0.7)*0.06;
+   s.position.y=0.18+Math.sin(time*7-i*0.7)*0.035;
+  });
+
+  danger+=dt;
+  if(danger>9){
+   tweezers.position.x=Math.sin(time)*7;
+   tweezers.position.z=Math.cos(time)*7;
+   tweezers.position.y=1.5+Math.sin(time*2)*2;
+  }
+
+  camera.position.x+=(worm.position.x*0.35-camera.position.x)*0.035;
+  camera.position.z+=(worm.position.z+20-camera.position.z)*0.035;
+  camera.lookAt(worm.position.x,0,worm.position.z);
+  document.getElementById('info').textContent=
+   'Leben: '+'❤️'.repeat(lives)+' | Überlebenszeit: '+Math.floor(time)+'s';
+ }
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
