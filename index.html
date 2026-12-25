@@ -5,174 +5,526 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WORM ESCAPE</title>
+
 <style>
-body{margin:0;overflow:hidden;background:#10150e;font-family:Arial;color:white}
-#hud{position:absolute;top:20px;left:20px;z-index:2}
-h1{letter-spacing:5px;color:#d7d99a}
-#info{color:#ddd}
-#start{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;background:#202b19;padding:30px;text-align:center;border:1px solid #a9b46b;border-radius:15px}
-button{padding:12px 25px;background:#b4c36b;border:0;border-radius:7px;font-weight:bold;cursor:pointer}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #090d09;
+  font-family: Arial, sans-serif;
+  color: white;
+}
+
+canvas {
+  display: block;
+}
+
+#hud {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 2;
+  display: none;
+  background: #101910cc;
+  border: 1px solid #a3a95b;
+  padding: 14px 20px;
+  border-radius: 10px;
+  line-height: 1.8;
+}
+
+#title {
+  color: #e0dc91;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 4px;
+}
+
+#screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #050905bb;
+  text-align: center;
+}
+
+.panel {
+  padding: 40px;
+  background: #111b13ee;
+  border: 1px solid #a6a85a;
+  border-radius: 18px;
+  width: min(90%, 480px);
+  box-shadow: 0 0 50px #82934a33;
+}
+
+.panel h1 {
+  font-size: 48px;
+  letter-spacing: 5px;
+  color: #e4df9a;
+  margin: 0 0 10px;
+}
+
+.panel p {
+  color: #c4c7a7;
+  line-height: 1.7;
+}
+
+button {
+  margin-top: 20px;
+  padding: 15px 45px;
+  font-size: 19px;
+  font-weight: bold;
+  color: #14180d;
+  background: #d0cf79;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #f0ed9c;
+  transform: scale(1.04);
+}
+
+#help {
+  position: absolute;
+  bottom: 15px;
+  right: 20px;
+  color: #c2c5a0;
+  font-size: 13px;
+}
 </style>
 </head>
+
 <body>
-<div id="hud"><h1>WORM ESCAPE</h1><div id="info">Leben: ❤️❤️❤️ | WASD zum Bewegen</div></div>
-<div id="start"><h2>WORM ESCAPE</h2><p>Entkomme aus dem Labor!</p><button onclick="startGame()">SPIELEN</button></div>
+
+<div id="hud">
+  <div id="title">WORM ESCAPE</div>
+  <div>❤️ Leben: <span id="lives">3</span></div>
+  <div>⏱ Zeit: <span id="timer">0</span>s</div>
+  <div>⭐ Punkte: <span id="score">0</span></div>
+</div>
+
+<div id="screen">
+  <div class="panel">
+    <h1>WORM ESCAPE</h1>
+    <p>Du bist ein kleiner Wurm in einem riesigen Labor.</p>
+    <p>Erkunde die Petrischale und pass auf die Pinzette auf!</p>
+    <button id="startBtn">SPIELEN</button>
+    <p>WASD oder Pfeiltasten zum Bewegen</p>
+  </div>
+</div>
+
+<div id="help">WASD / Pfeiltasten – Bewegen</div>
+
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x10150e);
-scene.fog=new THREE.Fog(0x10150e,25,65);
+// ----------------------------------
+// GRUNDEINSTELLUNGEN
+// ----------------------------------
 
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.1,100);
-camera.position.set(0,18,24);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x090e09);
+scene.fog = new THREE.Fog(0x090e09, 20, 65);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
+const camera = new THREE.PerspectiveCamera(
+  55,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  200
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc6d6a0,0x252015,2));
-const light=new THREE.DirectionalLight(0xffe7b0,3);
-light.position.set(-8,15,8);
-light.castShadow=true;
+// ----------------------------------
+// LICHT
+// ----------------------------------
+
+scene.add(new THREE.AmbientLight(0x87916a, 1.1));
+
+const light = new THREE.DirectionalLight(0xd9d59a, 2.5);
+light.position.set(-8, 15, 8);
+light.castShadow = true;
 scene.add(light);
 
-const dish=new THREE.Mesh(
- new THREE.CylinderGeometry(13,13,0.7,96),
- new THREE.MeshStandardMaterial({color:0x718052,roughness:0.8})
-);
-dish.position.y=-0.5;
-dish.receiveShadow=true;
-scene.add(dish);
+const greenLight = new THREE.PointLight(0x91a94c, 30, 30);
+greenLight.position.set(5, 5, -5);
+scene.add(greenLight);
 
-const rim=new THREE.Mesh(
- new THREE.TorusGeometry(13,0.35,16,100),
- new THREE.MeshStandardMaterial({color:0x9ba58a,metalness:0.6,roughness:0.25})
-);
-rim.rotation.x=Math.PI/2;
-rim.position.y=-0.1;
-scene.add(rim);
+// ----------------------------------
+// BODEN UND PETRISCHALE
+// ----------------------------------
 
-const floor=new THREE.Mesh(
- new THREE.CircleGeometry(12.7,96),
- new THREE.MeshStandardMaterial({color:0x56643b,roughness:0.95})
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(13, 96),
+  new THREE.MeshStandardMaterial({
+    color: 0x66734b,
+    roughness: 0.85
+  })
 );
-floor.rotation.x=-Math.PI/2;
-floor.position.y=-0.12;
+
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = 0;
+floor.receiveShadow = true;
 scene.add(floor);
 
-// Kleine Kolonien im Nährboden
-for(let i=0;i<100;i++){
- const a=Math.random()*Math.PI*2;
- const r=Math.random()*11.5;
- const s=0.08+Math.random()*0.22;
- const m=new THREE.Mesh(
-  new THREE.SphereGeometry(s,10,8),
-  new THREE.MeshStandardMaterial({color:[0x9a9a55,0x777b42,0xb0a66b][i%3]})
- );
- m.position.set(Math.cos(a)*r,0.02,Math.sin(a)*r);
- m.scale.y=0.35;
- scene.add(m);
-}
-
-// Wurm aus mehreren Segmenten
-const worm=new THREE.Group();
-scene.add(worm);
-const segments=[];
-for(let i=0;i<9;i++){
- const s=new THREE.Mesh(
-  new THREE.SphereGeometry(0.32-i*0.014,16,12),
-  new THREE.MeshStandardMaterial({color:i%2?0xd5bd65:0xe4cf80,roughness:0.8})
- );
- s.position.set(0,0.18,i*0.28);
- worm.add(s);
- segments.push(s);
-}
-const head=new THREE.Mesh(
- new THREE.SphereGeometry(0.36,20,16),
- new THREE.MeshStandardMaterial({color:0xe9d58a})
+// Äusserer Rand
+const rim = new THREE.Mesh(
+  new THREE.TorusGeometry(13, 0.35, 16, 120),
+  new THREE.MeshStandardMaterial({
+    color: 0x89937c,
+    metalness: 0.65,
+    roughness: 0.3
+  })
 );
-head.position.set(0,0.18,-0.1);
-worm.add(head);
 
-let keys={};
-let running=false;
-let lives=3;
-let time=0;
-let danger=0;
+rim.rotation.x = Math.PI / 2;
+rim.position.y = 0.35;
+scene.add(rim);
 
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+// Innerer Rand
+const innerRim = new THREE.Mesh(
+  new THREE.TorusGeometry(12.5, 0.09, 12, 100),
+  new THREE.MeshStandardMaterial({
+    color: 0xb5c19a,
+    transparent: true,
+    opacity: 0.55
+  })
+);
 
-const tweezers=new THREE.Group();
-scene.add(tweezers);
-function makeArm(x){
- const arm=new THREE.Mesh(
-  new THREE.BoxGeometry(0.28,0.3,5),
-  new THREE.MeshStandardMaterial({color:0x9b9d91,metalness:0.8,roughness:0.25})
- );
- arm.position.set(x,0,0);
- tweezers.add(arm);
-}
-makeArm(-0.35);makeArm(0.35);
-tweezers.position.set(7,5,-7);
+innerRim.rotation.x = Math.PI / 2;
+innerRim.position.y = 0.42;
+scene.add(innerRim);
 
-function startGame(){
- document.getElementById('start').style.display='none';
- running=true;
-}
+// Kleine Punkte auf dem Boden
+for (let i = 0; i < 120; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = Math.random() * 11.5;
 
-function animate(){
- requestAnimationFrame(animate);
- const dt=0.016;
- if(running){
-  time+=dt;
-  let speed=0.11;
-  if(keys.w||keys.arrowup)worm.position.z-=speed;
-  if(keys.s||keys.arrowdown)worm.position.z+=speed;
-  if(keys.a||keys.arrowleft)worm.position.x-=speed;
-  if(keys.d||keys.arrowright)worm.position.x+=speed;
-
-  const distance=Math.hypot(worm.position.x,worm.position.z);
-  if(distance>11.8){
-   worm.position.x*=11.8/distance;
-   worm.position.z*=11.8/distance;
-  }
-
-  worm.rotation.y=Math.atan2(
-   (keys.a||keys.arrowleft)?-1:(keys.d||keys.arrowright)?1:0,
-   (keys.w||keys.arrowup)?-1:(keys.s||keys.arrowdown)?1:0
+  const spot = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      0.04 + Math.random() * 0.09,
+      8,
+      8
+    ),
+    new THREE.MeshStandardMaterial({
+      color: Math.random() > 0.5 ? 0x414b2b : 0xa2a06a
+    })
   );
 
-  segments.forEach((s,i)=>{
-   s.position.x=Math.sin(time*5-i*0.7)*0.06;
-   s.position.y=0.18+Math.sin(time*7-i*0.7)*0.035;
+  spot.position.set(
+    Math.cos(a) * r,
+    0.05,
+    Math.sin(a) * r
+  );
+
+  spot.scale.y = 0.3;
+  scene.add(spot);
+}
+
+// ----------------------------------
+// WURM
+// ----------------------------------
+
+const worm = new THREE.Group();
+scene.add(worm);
+
+const segments = [];
+const segmentCount = 13;
+
+for (let i = 0; i < segmentCount; i++) {
+  const size = 0.28 - i * 0.009;
+
+  const segment = new THREE.Mesh(
+    new THREE.SphereGeometry(size, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: i === 0 ? 0xd6c85c : 0xb9a947,
+      roughness: 0.75
+    })
+  );
+
+  segment.castShadow = true;
+  segment.position.set(0, 0.35, i * 0.18);
+  worm.add(segment);
+  segments.push(segment);
+}
+
+// Augen
+for (const side of [-1, 1]) {
+  const eye = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0x111111 })
+  );
+
+  eye.position.set(side * 0.13, 0.43, -0.18);
+  worm.add(eye);
+}
+
+let wormPosition = new THREE.Vector3(0, 0.35, 0);
+let direction = new THREE.Vector3(0, 0, -1);
+
+// ----------------------------------
+// PINZETTE
+// ----------------------------------
+
+const tweezers = new THREE.Group();
+scene.add(tweezers);
+
+const metal = new THREE.MeshStandardMaterial({
+  color: 0x929b88,
+  metalness: 0.85,
+  roughness: 0.25
+});
+
+function makeRod(x1, z1, x2, z2, radius) {
+  const start = new THREE.Vector3(x1, 0, z1);
+  const end = new THREE.Vector3(x2, 0, z2);
+
+  const rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 12),
+    metal
+  );
+
+  rod.position.copy(start).add(end).multiplyScalar(0.5);
+  rod.position.y = 0;
+  rod.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    end.clone().sub(start).normalize()
+  );
+
+  tweezers.add(rod);
+}
+
+makeRod(-0.18, -0.4, -0.05, 0.9, 0.075);
+makeRod(0.18, -0.4, 0.05, 0.9, 0.075);
+
+tweezers.position.set(5, 3, -4);
+tweezers.rotation.x = 0.3;
+
+// ----------------------------------
+// STEUERUNG
+// ----------------------------------
+
+const keys = {};
+
+window.addEventListener('keydown', (event) => {
+  keys[event.key.toLowerCase()] = true;
+});
+
+window.addEventListener('keyup', (event) => {
+  keys[event.key.toLowerCase()] = false;
+});
+
+let running = false;
+let lives = 3;
+let score = 0;
+let seconds = 0;
+let lastTime = 0;
+let attackTimer = 0;
+let hitCooldown = 0;
+
+const screen = document.getElementById('screen');
+const startBtn = document.getElementById('startBtn');
+
+function startGame() {
+  wormPosition.set(0, 0.35, 0);
+  direction.set(0, 0, -1);
+
+  lives = 3;
+  score = 0;
+  seconds = 0;
+  attackTimer = 0;
+  hitCooldown = 0;
+
+  tweezers.position.set(5, 3, -4);
+
+  segments.forEach((segment, i) => {
+    segment.position.set(0, 0.35, i * 0.18);
   });
 
-  danger+=dt;
-  if(danger>9){
-   tweezers.position.x=Math.sin(time)*7;
-   tweezers.position.z=Math.cos(time)*7;
-   tweezers.position.y=1.5+Math.sin(time*2)*2;
+  running = true;
+  lastTime = performance.now();
+
+  document.getElementById('lives').textContent = lives;
+  document.getElementById('score').textContent = score;
+  document.getElementById('timer').textContent = seconds;
+
+  document.getElementById('hud').style.display = 'block';
+  screen.style.display = 'none';
+}
+
+startBtn.addEventListener('click', startGame);
+
+// ----------------------------------
+// SPIELENDE
+// ----------------------------------
+
+function endGame() {
+  running = false;
+
+  screen.style.display = 'flex';
+  document.getElementById('hud').style.display = 'none';
+
+  screen.querySelector('h1').textContent = 'GAME OVER';
+  screen.querySelector('p').textContent =
+    'Dein Abenteuer ist vorbei! Punkte: ' + score;
+
+  startBtn.textContent = 'NOCHMAL SPIELEN';
+}
+
+// ----------------------------------
+// SPIEL-UPDATE
+// ----------------------------------
+
+function update(delta) {
+  if (!running) return;
+
+  seconds += delta;
+
+  document.getElementById('timer').textContent =
+    Math.floor(seconds);
+
+  let x = 0;
+  let z = 0;
+
+  if (keys['w'] || keys['arrowup']) z -= 1;
+  if (keys['s'] || keys['arrowdown']) z += 1;
+  if (keys['a'] || keys['arrowleft']) x -= 1;
+  if (keys['d'] || keys['arrowright']) x += 1;
+
+  const movement = new THREE.Vector3(x, 0, z);
+
+  if (movement.length() > 0) {
+    movement.normalize();
+
+    wormPosition.addScaledVector(movement, delta * 3);
+
+    direction.copy(movement);
+    worm.rotation.y = Math.atan2(direction.x, direction.z);
+
+    score += delta * 2;
   }
 
-  camera.position.x+=(worm.position.x*0.35-camera.position.x)*0.035;
-  camera.position.z+=(worm.position.z+20-camera.position.z)*0.035;
-  camera.lookAt(worm.position.x,0,worm.position.z);
-  document.getElementById('info').textContent=
-   'Leben: '+'❤️'.repeat(lives)+' | Überlebenszeit: '+Math.floor(time)+'s';
- }
- renderer.render(scene,camera);
-}
-animate();
+  // Innerhalb der Petrischale bleiben
+  const distance = Math.sqrt(
+    wormPosition.x ** 2 + wormPosition.z ** 2
+  );
 
-addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
+  if (distance > 12.1) {
+    wormPosition.x *= 12.1 / distance;
+    wormPosition.z *= 12.1 / distance;
+  }
+
+  // Wurmsegmente folgen dem Kopf
+  segments[0].position.copy(wormPosition);
+
+  for (let i = 1; i < segments.length; i++) {
+    const previous = segments[i - 1];
+    const current = segments[i];
+
+    const target = previous.position.clone();
+    target.addScaledVector(direction, 0.18);
+
+    current.position.lerp(target, 0.18);
+  }
+
+  // Pinzette bewegt sich in Richtung Wurm
+  attackTimer += delta;
+  hitCooldown -= delta;
+
+  if (attackTimer > 5) {
+    tweezers.position.x +=
+      (wormPosition.x - tweezers.position.x) * delta * 0.4;
+
+    tweezers.position.z +=
+      (wormPosition.z - tweezers.position.z) * delta * 0.4;
+
+    tweezers.position.y = 3 + Math.sin(seconds * 3) * 0.4;
+  }
+
+  const enemyDistance = Math.sqrt(
+    (wormPosition.x - tweezers.position.x) ** 2 +
+    (wormPosition.z - tweezers.position.z) ** 2
+  );
+
+  if (attackTimer > 8 && enemyDistance < 1 && hitCooldown <= 0) {
+    lives--;
+    hitCooldown = 2;
+    attackTimer = 0;
+
+    document.getElementById('lives').textContent = lives;
+
+    tweezers.position.x = -5;
+    tweezers.position.z = -5;
+
+    if (lives <= 0) {
+      endGame();
+    }
+  }
+
+  document.getElementById('score').textContent =
+    Math.floor(score);
+
+  // Kamera folgt dem Wurm
+  const cameraTarget = new THREE.Vector3(
+    wormPosition.x + 0,
+    10,
+    wormPosition.z + 8
+  );
+
+  camera.position.lerp(cameraTarget, delta * 2);
+  camera.lookAt(wormPosition);
+}
+
+// ----------------------------------
+// ANIMATION
+// ----------------------------------
+
+function animate(time) {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min((time - lastTime) / 1000, 0.05);
+
+  if (running) {
+    lastTime = time;
+    update(delta);
+  }
+
+  renderer.render(scene, camera);
+}
+
+camera.position.set(0, 10, 8);
+camera.lookAt(0, 0, 0);
+
+requestAnimationFrame(animate);
+
+// ----------------------------------
+// FENSTERGRÖSSE
+// ----------------------------------
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
 </script>
 </body>
 </html>
