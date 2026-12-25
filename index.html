@@ -4,766 +4,392 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WORM ESCAPE 0.5</title>
-
+<title>WORM ESCAPE</title>
 <style>
 * { box-sizing: border-box; }
-
 body {
   margin: 0;
   overflow: hidden;
-  background: #101710;
-  color: white;
+  background: #090d0c;
   font-family: Arial, sans-serif;
+  color: white;
 }
-
-canvas { display: block; }
-
 #hud {
-  display: none;
-  position: absolute;
+  position: fixed;
   top: 18px;
-  left: 18px;
-  z-index: 3;
-  padding: 14px 19px;
-  background: #101a12dd;
-  border: 1px solid #a5a86c;
-  border-radius: 10px;
-  line-height: 1.8;
-  pointer-events: none;
+  left: 20px;
+  z-index: 5;
+  background: #101b19dd;
+  padding: 14px 18px;
+  border: 1px solid #52635a;
+  border-radius: 12px;
+  min-width: 190px;
 }
-
-#hud strong {
-  color: #e1df9b;
-  letter-spacing: 3px;
+#hud strong { color: #e5d17b; }
+#sprintBar {
+  height: 9px;
+  background: #303c35;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 7px;
 }
-
+#sprintFill {
+  width: 100%;
+  height: 100%;
+  background: #d9d16c;
+  transition: width .08s;
+}
 #help {
-  display: none;
-  position: absolute;
-  bottom: 15px;
+  position: fixed;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  background: #101910cc;
-  color: #d1d4b8;
-  padding: 9px 15px;
-  border-radius: 8px;
+  background: #101b19dd;
+  padding: 10px 16px;
+  border-radius: 10px;
+  color: #d5ded6;
   font-size: 13px;
-  white-space: nowrap;
-  pointer-events: none;
+  text-align: center;
+  z-index: 5;
 }
-
-#screen {
-  position: absolute;
+#map {
+  display: none;
+  position: fixed;
+  right: 20px;
+  top: 20px;
+  width: 210px;
+  height: 210px;
+  border: 2px solid #b8b28a;
+  border-radius: 12px;
+  background: #14221c;
+  z-index: 6;
+}
+#start {
+  position: fixed;
   inset: 0;
   z-index: 10;
   display: flex;
-  justify-content: center;
   align-items: center;
-  background: #050905bb;
+  justify-content: center;
+  background: radial-gradient(#24352b, #080d0b);
+}
+#startBox {
   text-align: center;
-}
-
-.panel {
-  width: min(90%, 480px);
-  padding: 38px;
-  border: 1px solid #a6a86b;
+  padding: 35px;
+  background: #101a16;
+  border: 1px solid #75816b;
   border-radius: 18px;
-  background: #111a13ee;
-  box-shadow: 0 0 55px #a0a94b22;
+  width: min(90%, 440px);
 }
-
-.panel h1 {
-  color: #e5df9a;
+#start h1 {
   font-size: 42px;
-  letter-spacing: 4px;
-  margin: 0 0 12px;
+  letter-spacing: 5px;
+  color: #e5d17b;
+  margin: 0 0 10px;
 }
-
-.panel p {
-  color: #c5c9aa;
-  line-height: 1.6;
-}
-
 button {
-  border: 0;
-  border-radius: 8px;
-  padding: 14px 38px;
-  margin-top: 16px;
-  background: #d4d080;
-  color: #17190e;
+  margin-top: 20px;
+  padding: 13px 35px;
+  background: #c7b75f;
+  border: none;
+  border-radius: 9px;
+  font-size: 17px;
   font-weight: bold;
-  font-size: 18px;
   cursor: pointer;
 }
-
-button:hover { background: #f0ed9d; }
-
-#mapScreen {
-  display: none;
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  background: #050805ed;
-  align-items: center;
-  justify-content: center;
-}
-
-#mapPanel {
-  position: relative;
-  width: min(90vw, 720px);
-  height: min(82vh, 720px);
-  background: #172017;
-  border: 2px solid #a6a86b;
-  border-radius: 15px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-#mapTitle {
-  color: #e3df9a;
-  font-size: 21px;
-  letter-spacing: 3px;
-  text-align: center;
-}
-
-#mapCanvas {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  background: #273629;
-  border-radius: 9px;
-  cursor: grab;
-  touch-action: none;
-}
-
-#mapInfo {
-  color: #c8c9a8;
-  text-align: center;
-  font-size: 12px;
-}
-
-#mapClose {
-  position: absolute;
-  right: 12px;
-  top: 8px;
-  padding: 5px 12px;
-  margin: 0;
-  font-size: 17px;
-}
-
 </style>
 </head>
-
 <body>
 
 <div id="hud">
   <strong>WORM ESCAPE</strong><br>
-  ❤️ Leben: <span id="lives">3</span><br>
-  ⭐ Punkte: <span id="score">0</span><br>
-  🧭 Gebiet: <span id="area">Grüne Wildnis</span>
+  <span id="status">Bereit zum Spielen</span>
+  <div style="margin-top:12px;font-size:12px">SPRINT</div>
+  <div id="sprintBar"><div id="sprintFill"></div></div>
 </div>
+
+<canvas id="map" width="420" height="420"></canvas>
 
 <div id="help">
-  W A S D: Bewegen &nbsp; | &nbsp; Mausrad: Zoom &nbsp; | &nbsp; E: Karte
+  W vorwärts · S rückwärts · A/D drehen · SHIFT sprinten · E Karte
 </div>
 
-<div id="screen">
-  <div class="panel">
+<div id="start">
+  <div id="startBox">
     <h1>WORM ESCAPE</h1>
-    <p>Eine riesige Welt wartet auf dich.</p>
-    <p>Erkunde die Petrischale und pass auf die riesigen Pinzetten auf!</p>
-    <button id="startBtn">SPIELEN</button>
-    <p>WASD zum Bewegen · E für die Weltkarte</p>
-  </div>
-</div>
-
-<div id="mapScreen">
-  <div id="mapPanel">
-    <button id="mapClose">✕</button>
-    <div id="mapTitle">WELTKARTE</div>
-    <canvas id="mapCanvas"></canvas>
-    <div id="mapInfo">
-      Gelber Punkt = Du · Maus ziehen = Karte verschieben · Mausrad = Zoom
-    </div>
+    <p>Ein kleiner Wurm. Eine riesige Petrischale.<br>Und ziemlich gefährliche Pinzetten.</p>
+    <button id="startButton">SPIEL STARTEN</button>
   </div>
 </div>
 
 <script type="module">
-
 import * as THREE from
 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-// ========================================
+// ------------------------------
 // GRUNDEINSTELLUNGEN
-// ========================================
+// ------------------------------
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101710);
-scene.fog = new THREE.Fog(0x101710, 55, 125);
+scene.background = new THREE.Color(0x101a18);
+scene.fog = new THREE.Fog(0x101a18, 35, 105);
 
 const camera = new THREE.PerspectiveCamera(
-  55, innerWidth / innerHeight, 0.1, 250
+  60, window.innerWidth / window.innerHeight, 0.1, 250
 );
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
-// ========================================
-// LICHT
-// ========================================
-
-scene.add(new THREE.HemisphereLight(
-  0xb9c89a, 0x26301c, 1.7
-));
-
-const sunlight = new THREE.DirectionalLight(
-  0xffedbd, 2.2
-);
-
-sunlight.position.set(-35, 60, 25);
-sunlight.castShadow = true;
-sunlight.shadow.mapSize.set(1024, 1024);
-sunlight.shadow.camera.left = -75;
-sunlight.shadow.camera.right = 75;
-sunlight.shadow.camera.top = 75;
-sunlight.shadow.camera.bottom = -75;
-scene.add(sunlight);
-
-const glow = new THREE.PointLight(0x9eb85a, 30, 50);
-glow.position.set(10, 9, -12);
-scene.add(glow);
-
-// ========================================
-// WELT UND GELÄNDE
-// ========================================
-
 const WORLD_RADIUS = 60;
+const clock = new THREE.Clock();
+
+scene.add(new THREE.HemisphereLight(0xb9c9b8, 0x283329, 2));
+
+const sun = new THREE.DirectionalLight(0xffe6b8, 2.2);
+sun.position.set(-25, 45, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -75;
+sun.shadow.camera.right = 75;
+sun.shadow.camera.top = 75;
+sun.shadow.camera.bottom = -75;
+scene.add(sun);
+
+// ------------------------------
+// GELÄNDE
+// ------------------------------
 
 function heightAt(x, z) {
   return (
-    Math.sin(x * 0.10) * 0.7 +
-    Math.cos(z * 0.12) * 0.6 +
-    Math.sin((x + z) * 0.07) * 0.8 +
-    Math.cos((x - z) * 0.045) * 1.0
+    Math.sin(x * 0.09) * 1.0 +
+    Math.cos(z * 0.11) * 0.8 +
+    Math.sin((x + z) * 0.055) * 1.4 +
+    Math.cos(Math.sqrt(x*x + z*z) * 0.12) * 0.6
   );
 }
 
-const terrainGeometry = new THREE.BufferGeometry();
+const terrainGeometry = new THREE.PlaneGeometry(120, 120, 120, 120);
+terrainGeometry.rotateX(-Math.PI / 2);
 
-function createTerrain() {
-  const divisions = 180;
-  const size = WORLD_RADIUS * 2;
+const positions = terrainGeometry.attributes.position;
 
-  const vertices = [];
-  const colors = [];
-  const indices = [];
-
-  const green = new THREE.Color(0x657a48);
-  const darkGreen = new THREE.Color(0x405b36);
-  const lightGreen = new THREE.Color(0x8b9458);
-  const rockColor = new THREE.Color(0x777761);
-
-  for (let iz = 0; iz <= divisions; iz++) {
-    for (let ix = 0; ix <= divisions; ix++) {
-      const x = -WORLD_RADIUS + ix / divisions * size;
-      const z = -WORLD_RADIUS + iz / divisions * size;
-      const h = heightAt(x, z);
-
-      vertices.push(x, h, z);
-
-      const color = green.clone();
-
-      if (h < -0.35) color.lerp(darkGreen, 0.7);
-      if (h > 1.0) color.lerp(lightGreen, 0.55);
-      if (Math.abs(h) > 1.8) color.lerp(rockColor, 0.5);
-
-      colors.push(color.r, color.g, color.b);
-    }
-  }
-
-  for (let iz = 0; iz < divisions; iz++) {
-    for (let ix = 0; ix < divisions; ix++) {
-      const a = iz * (divisions + 1) + ix;
-      const b = a + 1;
-      const c = a + divisions + 1;
-      const d = c + 1;
-
-      const x = -WORLD_RADIUS + (ix + 0.5) / divisions * size;
-      const z = -WORLD_RADIUS + (iz + 0.5) / divisions * size;
-
-      if (x*x + z*z < WORLD_RADIUS*WORLD_RADIUS) {
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-  }
-
-  terrainGeometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(vertices, 3)
-  );
-
-  terrainGeometry.setAttribute(
-    'color',
-    new THREE.Float32BufferAttribute(colors, 3)
-  );
-
-  terrainGeometry.setIndex(indices);
-  terrainGeometry.computeVertexNormals();
-
-  const terrain = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 1
-    })
-  );
-
-  terrain.receiveShadow = true;
-  scene.add(terrain);
+for (let i = 0; i < positions.count; i++) {
+  const x = positions.getX(i);
+  const z = positions.getZ(i);
+  positions.setY(i, heightAt(x, z));
 }
+terrainGeometry.computeVertexNormals();
 
-createTerrain();
-
-// ========================================
-// PETRISCHALENRAND
-// ========================================
-
-const rim = new THREE.Mesh(
-  new THREE.TorusGeometry(WORLD_RADIUS, 1, 16, 180),
+const terrain = new THREE.Mesh(
+  terrainGeometry,
   new THREE.MeshStandardMaterial({
-    color: 0x929d85,
-    metalness: 0.6,
-    roughness: 0.3
+    color: 0x536b46,
+    roughness: 1,
+    side: THREE.DoubleSide
   })
 );
+terrain.receiveShadow = true;
+scene.add(terrain);
 
+// Dunkler Boden unter dem Gelände
+const base = new THREE.Mesh(
+  new THREE.CircleGeometry(62, 100),
+  new THREE.MeshStandardMaterial({ color: 0x25332b })
+);
+base.rotation.x = -Math.PI / 2;
+base.position.y = -2.5;
+scene.add(base);
+
+// Rand der Petrischale
+const rim = new THREE.Mesh(
+  new THREE.TorusGeometry(60, 1.2, 12, 120),
+  new THREE.MeshStandardMaterial({
+    color: 0x8d9990,
+    metalness: 0.65,
+    roughness: 0.25
+  })
+);
 rim.rotation.x = Math.PI / 2;
-rim.position.y = 0.1;
+rim.position.y = -0.5;
 scene.add(rim);
 
-// ========================================
+// ------------------------------
 // LANDSCHAFT
-// ========================================
+// ------------------------------
 
 const worldObjects = [];
 
-const materials = {
-  tree: new THREE.MeshStandardMaterial({color: 0x314c2c}),
-  treeLight: new THREE.MeshStandardMaterial({color: 0x536b38}),
-  trunk: new THREE.MeshStandardMaterial({color: 0x594832}),
-  rock: new THREE.MeshStandardMaterial({color: 0x777866}),
-  mushroom: new THREE.MeshStandardMaterial({color: 0xc7a66a}),
-  mushroomRed: new THREE.MeshStandardMaterial({color: 0x9b4938})
-};
-
-function addTree(x, z, scale = 1) {
-  const group = new THREE.Group();
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.22, 1.6, 7),
-    materials.trunk
-  );
-
-  trunk.position.y = 0.8;
-  group.add(trunk);
-
-  const crown = new THREE.Mesh(
-    new THREE.ConeGeometry(0.95, 2.5, 8),
-    materials.tree
-  );
-
-  crown.position.y = 2.5;
-  group.add(crown);
-
-  const crown2 = new THREE.Mesh(
-    new THREE.ConeGeometry(0.72, 2, 8),
-    materials.treeLight
-  );
-
-  crown2.position.y = 3.3;
-  group.add(crown2);
-
-  group.position.set(x, heightAt(x,z), z);
-  group.scale.setScalar(scale);
-
-  group.traverse(o => {
-    if (o.isMesh) o.castShadow = true;
-  });
-
-  scene.add(group);
-  worldObjects.push({x, z, type: 'tree'});
-}
-
 function addRock(x, z, scale = 1) {
   const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.7, 1),
-    materials.rock
+    new THREE.DodecahedronGeometry(0.7 * scale, 1),
+    new THREE.MeshStandardMaterial({
+      color: 0x66685b,
+      roughness: 1
+    })
   );
-
-  rock.position.set(
-    x,
-    heightAt(x,z) + 0.35 * scale,
-    z
-  );
-
-  rock.scale.set(scale, scale * 0.7, scale * 0.9);
+  rock.position.set(x, heightAt(x,z) + 0.3 * scale, z);
   rock.rotation.set(Math.random(), Math.random(), Math.random());
   rock.castShadow = true;
   rock.receiveShadow = true;
-
   scene.add(rock);
-  worldObjects.push({x, z, type: 'rock'});
+  worldObjects.push({x,z,type:'rock'});
 }
 
-function addMushroom(x, z, scale = 1) {
+function addTree(x,z) {
+  const group = new THREE.Group();
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.22, 1.5, 7),
+    new THREE.MeshStandardMaterial({color:0x65472d})
+  );
+  trunk.position.y = 0.75;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.ConeGeometry(0.9, 2.1, 8),
+    new THREE.MeshStandardMaterial({color:0x304c32})
+  );
+  leaves.position.y = 2.0;
+  leaves.castShadow = true;
+  group.add(leaves);
+
+  group.position.set(x, heightAt(x,z), z);
+  scene.add(group);
+  worldObjects.push({x,z,type:'tree'});
+}
+
+function addMushroom(x,z) {
   const group = new THREE.Group();
 
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.18, 0.7, 9),
-    new THREE.MeshStandardMaterial({color: 0xd8c8a0})
+    new THREE.CylinderGeometry(0.12, 0.17, 0.5, 8),
+    new THREE.MeshStandardMaterial({color:0xe2d9b9})
   );
-
-  stem.position.y = 0.35;
+  stem.position.y = 0.25;
   group.add(stem);
 
   const cap = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2
-    ),
-    Math.random() > 0.5 ?
-      materials.mushroom : materials.mushroomRed
+    new THREE.SphereGeometry(0.38, 12, 8),
+    new THREE.MeshStandardMaterial({color:0xb84b39})
   );
-
-  cap.position.y = 0.7;
   cap.scale.y = 0.55;
+  cap.position.y = 0.55;
   group.add(cap);
 
   group.position.set(x, heightAt(x,z), z);
-  group.scale.setScalar(scale);
-
-  group.traverse(o => {
-    if (o.isMesh) o.castShadow = true;
-  });
-
   scene.add(group);
-  worldObjects.push({x, z, type: 'mushroom'});
+  worldObjects.push({x,z,type:'mushroom'});
 }
 
-// Reproduzierbare Zufallsverteilung
-let seed = 12345;
+for (let i = 0; i < 110; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 8 + Math.random() * 48;
+  const x = Math.cos(angle) * distance;
+  const z = Math.sin(angle) * distance;
 
-function random() {
-  seed = (seed * 16807) % 2147483647;
-  return (seed - 1) / 2147483646;
+  if (Math.random() < 0.55) addTree(x,z);
+  else addRock(x,z,0.5 + Math.random());
 }
 
-function randomPosition() {
-  const a = random() * Math.PI * 2;
-  const r = Math.sqrt(random()) * 54;
-
-  return {
-    x: Math.cos(a) * r,
-    z: Math.sin(a) * r
-  };
+for (let i = 0; i < 35; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 5 + Math.random() * 45;
+  addMushroom(
+    Math.cos(angle) * distance,
+    Math.sin(angle) * distance
+  );
 }
 
-for (let i = 0; i < 150; i++) {
-  const p = randomPosition();
-  addTree(p.x, p.z, 0.7 + random() * 0.8);
-}
+// Ruinen
+for (let i = 0; i < 3; i++) {
+  const x = (i - 1) * 18;
+  const z = -22;
 
-for (let i = 0; i < 95; i++) {
-  const p = randomPosition();
-  addRock(p.x, p.z, 0.5 + random() * 1.1);
-}
-
-for (let i = 0; i < 75; i++) {
-  const p = randomPosition();
-  addMushroom(p.x, p.z, 0.6 + random() * 1.1);
-}
-
-// ========================================
-// ALTE RUINEN
-// ========================================
-
-const ruinMaterial = new THREE.MeshStandardMaterial({
-  color: 0x777967,
-  roughness: 0.9
-});
-
-function addRuins(cx, cz) {
-  for (let i = 0; i < 8; i++) {
-    const angle = i / 8 * Math.PI * 2;
-    const x = cx + Math.cos(angle) * 4;
-    const z = cz + Math.sin(angle) * 4;
-
+  for (let j = 0; j < 4; j++) {
     const pillar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 3 + random(), 0.7),
-      ruinMaterial
+      new THREE.BoxGeometry(1.2, 3 + Math.random(), 1.2),
+      new THREE.MeshStandardMaterial({color:0x77796b})
     );
-
-    pillar.position.set(x, heightAt(x,z) + 1.5, z);
-    pillar.rotation.y = random();
+    pillar.position.set(x + (j % 2) * 3, heightAt(x,z) + 1.5, z + Math.floor(j/2)*3);
     pillar.castShadow = true;
-
     scene.add(pillar);
-    worldObjects.push({x, z, type: 'ruin'});
   }
 }
 
-addRuins(-25, -25);
-addRuins(28, 25);
-addRuins(30, -30);
-
-// ========================================
+// ------------------------------
 // WURM
-// ========================================
+// ------------------------------
+
+const worm = new THREE.Group();
+scene.add(worm);
+
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.34, 24, 18),
+  new THREE.MeshStandardMaterial({
+    color:0xe1ce67,
+    roughness:0.65
+  })
+);
+head.scale.set(1, 0.9, 1.15);
+head.castShadow = true;
+worm.add(head);
+
+// Augen vorne am Kopf: Blickrichtung ist -Z
+for (const side of [-1, 1]) {
+  const eye = new THREE.Mesh(
+    new THREE.SphereGeometry(0.065, 16, 12),
+    new THREE.MeshStandardMaterial({color:0x17140c})
+  );
+  eye.position.set(side * 0.15, 0.12, -0.28);
+  head.add(eye);
+}
 
 const segments = [];
-const trail = [];
 
-const wormPosition = new THREE.Vector3(
-  0, heightAt(0,0) + 0.30, 0
-);
-
-const direction = new THREE.Vector3(0,0,-1);
-
-let headRotation = Math.PI;
-
-// Körperteile sind einzelne Objekte in der Welt.
 for (let i = 0; i < 14; i++) {
-  const radius = 0.28 - i * 0.008;
-
   const segment = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 20, 16),
+    new THREE.SphereGeometry(0.28 - i * 0.008, 18, 14),
     new THREE.MeshStandardMaterial({
-      color: i === 0 ? 0xe0cf65 : 0xbca94c,
-      roughness: 0.72
+      color:0xc0ad50,
+      roughness:0.75
     })
   );
-
   segment.castShadow = true;
-  segment.position.set(
-    0,
-    heightAt(0,0) + 0.30,
-    i * 0.2
-  );
-
   scene.add(segment);
   segments.push(segment);
 }
 
-// Augen am Kopf
-for (const side of [-1, 1]) {
-  const eye = new THREE.Mesh(
-    new THREE.SphereGeometry(0.055, 12, 12),
-    new THREE.MeshStandardMaterial({color: 0x17140c})
-  );
+const wormPosition = new THREE.Vector3(0, heightAt(0,0) + 0.35, 0);
+let wormRotation = 0;
 
-  eye.position.set(side * 0.13, 0.12, -0.19);
-  segments[0].add(eye);
+const trail = [];
+for (let i = 0; i < 300; i++) {
+  trail.push(new THREE.Vector3(
+    0, heightAt(0,0) + 0.35, i * 0.08
+  ));
 }
 
-// Anfangspfad
-for (let i = 0; i < 100; i++) {
-  trail.push(wormPosition.clone());
-}
-
-// ========================================
-// PINZETTE
-// ========================================
-
-const tweezers = new THREE.Group();
-scene.add(tweezers);
-
-const metal = new THREE.MeshStandardMaterial({
-  color: 0x9ba99a,
-  metalness: 0.9,
-  roughness: 0.22
-});
-
-function makeProng(x) {
-  const prong = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.09, 12, 12),
-    metal
-  );
-
-  prong.position.set(x, -6, 0);
-  prong.castShadow = true;
-  tweezers.add(prong);
-
-  return prong;
-}
-
-const prongLeft = makeProng(-0.65);
-const prongRight = makeProng(0.65);
-
-const bridge = new THREE.Mesh(
-  new THREE.BoxGeometry(1.6, 0.7, 0.7),
-  metal
-);
-
-bridge.position.y = 0;
-tweezers.add(bridge);
-
-// Runder Schatten
-const shadow = new THREE.Mesh(
-  new THREE.CircleGeometry(3.5, 48),
-  new THREE.MeshBasicMaterial({
-    color: 0x050805,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false
-  })
-);
-
-shadow.rotation.x = -Math.PI / 2;
-scene.add(shadow);
-
-let attackState = 'waiting';
-let attackTime = 0;
-let attackCooldown = 8;
-let attackX = 0;
-let attackZ = 0;
-let hitCooldown = 0;
-
-function chooseAttack() {
-  const angle = random() * Math.PI * 2;
-  const distance = 8 + random() * 38;
-
-  attackX = Math.cos(angle) * distance;
-  attackZ = Math.sin(angle) * distance;
-
-  shadow.position.set(
-    attackX,
-    heightAt(attackX, attackZ) + 0.08,
-    attackZ
-  );
-
-  tweezers.position.set(
-    attackX,
-    heightAt(attackX,attackZ) + 32,
-    attackZ
-  );
-
-  attackState = 'warning';
-  attackTime = 0;
-}
-
-function updateTweezers(delta) {
-  attackCooldown -= delta;
-  hitCooldown -= delta;
-
-  if (attackState === 'waiting') {
-    if (attackCooldown <= 0) chooseAttack();
-    return;
-  }
-
-  attackTime += delta;
-
-  const ground = heightAt(attackX, attackZ);
-
-  if (attackState === 'warning') {
-    shadow.material.opacity = Math.min(
-      0.48, attackTime * 0.13
-    );
-
-    if (attackTime > 3.5) {
-      attackState = 'descending';
-      attackTime = 0;
-    }
-  }
-
-  else if (attackState === 'descending') {
-    tweezers.position.y = Math.max(
-      ground + 12,
-      ground + 32 - attackTime * 19
-    );
-
-    const pinch = Math.min(1, attackTime * 1.5);
-
-    prongLeft.position.x = -0.65 + pinch * 0.48;
-    prongRight.position.x = 0.65 - pinch * 0.48;
-
-    if (attackTime > 1.1) {
-      const dx = wormPosition.x - attackX;
-      const dz = wormPosition.z - attackZ;
-
-      if (Math.hypot(dx, dz) < 3.5 && hitCooldown <= 0) {
-        lives--;
-        hitCooldown = 2;
-
-        document.getElementById('lives').textContent = lives;
-
-        if (lives <= 0) {
-          endGame();
-          return;
-        }
-      }
-
-      attackState = 'rising';
-      attackTime = 0;
-    }
-  }
-
-  else if (attackState === 'rising') {
-    tweezers.position.y += delta * 19;
-
-    prongLeft.position.x = THREE.MathUtils.lerp(
-      prongLeft.position.x, -0.65, delta * 5
-    );
-
-    prongRight.position.x = THREE.MathUtils.lerp(
-      prongRight.position.x, 0.65, delta * 5
-    );
-
-    shadow.material.opacity = Math.max(
-      0, 0.48 - attackTime * 0.5
-    );
-
-    if (attackTime > 1.5) {
-      attackState = 'waiting';
-      attackCooldown = 5 + random() * 5;
-      shadow.material.opacity = 0;
-    }
-  }
-}
-
-// ========================================
-// TASTEN
-// ========================================
+// ------------------------------
+// STEUERUNG
+// ------------------------------
 
 const keys = {};
-let running = false;
-let mapOpen = false;
 
 window.addEventListener('keydown', e => {
-  const key = e.key.toLowerCase();
+  keys[e.key.toLowerCase()] = true;
 
-  if (key === 'e' && !e.repeat && running) {
-    toggleMap();
-    return;
+  if (e.key.toLowerCase() === 'e' && !e.repeat) {
+    mapVisible = !mapVisible;
+    document.getElementById('map').style.display =
+      mapVisible ? 'block' : 'none';
   }
-
-  if ([
-    'w','a','s','d',
-    'arrowup','arrowdown','arrowleft','arrowright'
-  ].includes(key)) {
-    e.preventDefault();
-  }
-
-  keys[key] = true;
 });
 
 window.addEventListener('keyup', e => {
@@ -774,474 +400,312 @@ window.addEventListener('blur', () => {
   for (const key in keys) keys[key] = false;
 });
 
-// ========================================
-// NEUE WURMBEWEGUNG
-// ========================================
+let sprintEnergy = 1;
+let sprinting = false;
+let sprintTimer = 0;
+const sprintDuration = 0.8;
+const sprintRecharge = 4;
+let rechargeTimer = 0;
 
 function updateWorm(delta) {
-  let x = 0;
-  let z = 0;
+  const turnSpeed = 2.1;
 
-  // Feste Weltachsen – unabhängig von der Kamera
-  if (keys['w'] || keys['arrowup']) z -= 1;
-  if (keys['s'] || keys['arrowdown']) z += 1;
-  if (keys['a'] || keys['arrowleft']) x -= 1;
-  if (keys['d'] || keys['arrowright']) x += 1;
-
-  const movement = new THREE.Vector3(x, 0, z);
-
-  if (movement.lengthSq() > 0) {
-    movement.normalize();
-
-    // Bewegung
-    wormPosition.addScaledVector(movement, 2.2 * delta);
-
-    // Zielrichtung für den Kopf
-    const targetRotation = Math.atan2(
-      movement.x,
-      movement.z
-    );
-
-    let difference = targetRotation - headRotation;
-
-    while (difference > Math.PI) difference -= Math.PI * 2;
-    while (difference < -Math.PI) difference += Math.PI * 2;
-
-    // Kopf dreht sich weich zuerst
-    headRotation += difference * (
-      1 - Math.exp(-12 * delta)
-    );
-
-    direction.copy(movement);
+  // A und D drehen den Wurm, ohne ihn zu bewegen
+  if (keys['a'] || keys['arrowleft']) {
+    wormRotation += turnSpeed * delta;
+  }
+  if (keys['d'] || keys['arrowright']) {
+    wormRotation -= turnSpeed * delta;
   }
 
-  // Rand der Petrischale
-  const distance = Math.hypot(
-    wormPosition.x, wormPosition.z
+  const forward = new THREE.Vector3(
+    Math.sin(wormRotation),
+    0,
+    -Math.cos(wormRotation)
   );
 
-  if (distance > WORLD_RADIUS - 2) {
-    wormPosition.x *= (WORLD_RADIUS - 2) / distance;
-    wormPosition.z *= (WORLD_RADIUS - 2) / distance;
+  let speed = 0.72;
+
+  // Sprint mit kurzer Dauer und Aufladezeit
+  if (keys['shift'] && sprintEnergy >= 1 && !sprinting) {
+    sprinting = true;
+    sprintTimer = sprintDuration;
+    sprintEnergy = 0;
   }
 
-  // Höhe direkt aus dem Gelände berechnen
-  wormPosition.y =
-    heightAt(wormPosition.x, wormPosition.z) + 0.30;
+  if (sprinting) {
+    speed = 1.65;
+    sprintTimer -= delta;
 
-  // Kopf positionieren
-  segments[0].position.copy(wormPosition);
-  segments[0].rotation.y = headRotation;
+    if (sprintTimer <= 0) {
+      sprinting = false;
+      rechargeTimer = sprintRecharge;
+    }
+  } else if (rechargeTimer > 0) {
+    rechargeTimer -= delta;
+  } else {
+    sprintEnergy = Math.min(1, sprintEnergy + delta / sprintRecharge);
+  }
 
-  // Weg speichern, nicht einfach nur die Frames
-  if (trail.length === 0 ||
-      trail[0].distanceTo(wormPosition) > 0.10) {
+  if (keys['w'] || keys['arrowup']) {
+    wormPosition.addScaledVector(forward, speed * delta);
+  }
 
+  if (keys['s'] || keys['arrowdown']) {
+    wormPosition.addScaledVector(forward, -speed * 0.65 * delta);
+  }
+
+  // Im Inneren der Schale bleiben
+  const distance = Math.hypot(wormPosition.x, wormPosition.z);
+  if (distance > WORLD_RADIUS - 3) {
+    wormPosition.x *= (WORLD_RADIUS - 3) / distance;
+    wormPosition.z *= (WORLD_RADIUS - 3) / distance;
+  }
+
+  wormPosition.y = heightAt(wormPosition.x, wormPosition.z) + 0.35;
+  worm.position.copy(wormPosition);
+  worm.rotation.y = wormRotation;
+
+  // Kopfposition speichern
+  const previous = trail[0];
+  if (previous.distanceTo(wormPosition) > 0.07) {
     trail.unshift(wormPosition.clone());
-
-    if (trail.length > 150) trail.pop();
+    if (trail.length > 300) trail.pop();
   }
 
-  // Körper folgt dem Kopf
-  for (let i = 1; i < segments.length; i++) {
-    const index = Math.min(i * 3, trail.length - 1);
+  // Körper folgt dem Kopf in gleichmässigen Abständen
+  for (let i = 0; i < segments.length; i++) {
+    const index = Math.min((i + 1) * 4, trail.length - 1);
     const target = trail[index];
 
     const ground = heightAt(target.x, target.z);
-
     const targetPosition = new THREE.Vector3(
       target.x,
-      ground + 0.30,
+      ground + 0.29,
       target.z
     );
 
     segments[i].position.lerp(
       targetPosition,
-      1 - Math.exp(-16 * delta)
+      1 - Math.exp(-14 * delta)
     );
-
-    const next = trail[
-      Math.min(index + 1, trail.length - 1)
-    ];
-
-    const dx = target.x - next.x;
-    const dz = target.z - next.z;
-
-    if (Math.abs(dx) + Math.abs(dz) > 0.001) {
-      segments[i].rotation.y = Math.atan2(dx, dz);
-    }
   }
+
+  document.getElementById('sprintFill').style.width =
+    (sprintEnergy * 100) + '%';
 }
 
-// ========================================
-// KAMERA – FOLGT DER BEWEGUNGSRICHTUNG
-// ========================================
-
-let cameraDistance = 13;
-
-renderer.domElement.addEventListener('wheel', e => {
-  if (!running || mapOpen) return;
-
-  cameraDistance = THREE.MathUtils.clamp(
-    cameraDistance + e.deltaY * 0.012,
-    7,
-    25
-  );
-}, {passive: true});
+// ------------------------------
+// KAMERA: IMMER HINTER DEM WURM
+// ------------------------------
 
 function updateCamera(delta) {
-  // Kamera steht immer hinter dem Wurm.
-  // direction zeigt in seine Bewegungsrichtung.
-  const horizontalDistance =
-    Math.cos(0.62) * cameraDistance;
-
-  const verticalDistance =
-    Math.sin(0.62) * cameraDistance;
-
-  const desiredPosition = new THREE.Vector3(
-    wormPosition.x - direction.x * horizontalDistance,
-    wormPosition.y + verticalDistance,
-    wormPosition.z - direction.z * horizontalDistance
+  const forward = new THREE.Vector3(
+    Math.sin(wormRotation),
+    0,
+    -Math.cos(wormRotation)
   );
+
+  const desiredPosition = wormPosition.clone()
+    .addScaledVector(forward, -8)
+    .add(new THREE.Vector3(0, 5.5, 0));
 
   camera.position.lerp(
     desiredPosition,
     1 - Math.exp(-5 * delta)
   );
 
-  camera.lookAt(
-    wormPosition.x,
-    wormPosition.y + 0.2,
-    wormPosition.z
-  );
+  const lookTarget = wormPosition.clone()
+    .addScaledVector(forward, 3)
+    .add(new THREE.Vector3(0, 1, 0));
+
+  camera.lookAt(lookTarget);
 }
 
-// ========================================
-// GEBIETSANZEIGE
-// ========================================
+// ------------------------------
+// PINZETTEN
+// ------------------------------
 
-function getArea(x, z) {
-  if (x < -18 && z < -10) return 'Alte Ruinen';
-  if (x > 18 && z > 10) return 'Kristallgebiet';
-  if (z > 20) return 'Pilzwald';
-  if (z < -20) return 'Wassergebiet';
-  return 'Grüne Wildnis';
-}
+const tweezers = [];
 
-// ========================================
-// WELTKARTE
-// ========================================
+function createTweezerAttack() {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 7 + Math.random() * 12;
 
-const mapScreen = document.getElementById('mapScreen');
-const mapCanvas = document.getElementById('mapCanvas');
-const mapCtx = mapCanvas.getContext('2d');
+  const x = wormPosition.x + Math.cos(angle) * distance;
+  const z = wormPosition.z + Math.sin(angle) * distance;
 
-let mapZoom = 1;
-let mapOffsetX = 0;
-let mapOffsetY = 0;
-let mapDragging = false;
-let mapLastX = 0;
-let mapLastY = 0;
+  const group = new THREE.Group();
 
-function toggleMap() {
-  mapOpen = !mapOpen;
-  mapScreen.style.display = mapOpen ? 'flex' : 'none';
-
-  if (mapOpen) drawMap();
-}
-
-document.getElementById('mapClose').addEventListener(
-  'click',
-  () => {
-    if (mapOpen) toggleMap();
-  }
-);
-
-mapCanvas.addEventListener('pointerdown', e => {
-  mapDragging = true;
-  mapLastX = e.clientX;
-  mapLastY = e.clientY;
-  mapCanvas.setPointerCapture(e.pointerId);
-});
-
-mapCanvas.addEventListener('pointermove', e => {
-  if (!mapDragging) return;
-
-  mapOffsetX += e.clientX - mapLastX;
-  mapOffsetY += e.clientY - mapLastY;
-
-  mapLastX = e.clientX;
-  mapLastY = e.clientY;
-
-  drawMap();
-});
-
-mapCanvas.addEventListener('pointerup', () => {
-  mapDragging = false;
-});
-
-mapCanvas.addEventListener('pointercancel', () => {
-  mapDragging = false;
-});
-
-mapCanvas.addEventListener('wheel', e => {
-  e.preventDefault();
-
-  mapZoom = THREE.MathUtils.clamp(
-    mapZoom * (e.deltaY < 0 ? 1.1 : 0.9),
-    0.6,
-    3
-  );
-
-  drawMap();
-}, {passive: false});
-
-function drawMap() {
-  const width = mapCanvas.clientWidth;
-  const height = mapCanvas.clientHeight;
-
-  if (!width || !height) return;
-
-  const dpr = Math.min(devicePixelRatio, 2);
-
-  mapCanvas.width = width * dpr;
-  mapCanvas.height = height * dpr;
-
-  mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  mapCtx.clearRect(0, 0, width, height);
-
-  const centerX = width / 2 + mapOffsetX;
-  const centerY = height / 2 + mapOffsetY;
-
-  const scale =
-    Math.min(width, height) / (WORLD_RADIUS * 2.25) * mapZoom;
-
-  const mapX = x => centerX + x * scale;
-  const mapY = z => centerY + z * scale;
-
-  // Grundfläche
-  mapCtx.fillStyle = '#536b42';
-  mapCtx.beginPath();
-  mapCtx.arc(
-    centerX, centerY, WORLD_RADIUS * scale,
-    0, Math.PI * 2
-  );
-  mapCtx.fill();
-
-  // Waldgebiete
-  mapCtx.fillStyle = '#354f37';
-  mapCtx.beginPath();
-  mapCtx.ellipse(
-    mapX(-27), mapY(-24),
-    15 * scale, 13 * scale, 0, 0, Math.PI * 2
-  );
-  mapCtx.fill();
-
-  mapCtx.fillStyle = '#647c50';
-  mapCtx.beginPath();
-  mapCtx.ellipse(
-    mapX(22), mapY(27),
-    17 * scale, 14 * scale, 0, 0, Math.PI * 2
-  );
-  mapCtx.fill();
-
-  // Objekte
-  for (const obj of worldObjects) {
-    const x = mapX(obj.x);
-    const y = mapY(obj.z);
-
-    if (
-      x < -10 || y < -10 ||
-      x > width + 10 || y > height + 10
-    ) continue;
-
-    if (obj.type === 'tree') {
-      mapCtx.fillStyle = '#203c25';
-      mapCtx.fillRect(x - 1.5, y - 1.5, 3, 3);
-    } else if (obj.type === 'rock') {
-      mapCtx.fillStyle = '#a5a28a';
-      mapCtx.fillRect(x - 1, y - 1, 2, 2);
-    } else if (obj.type === 'mushroom') {
-      mapCtx.fillStyle = '#c8a46b';
-      mapCtx.fillRect(x - 1, y - 1, 2, 2);
-    } else if (obj.type === 'ruin') {
-      mapCtx.fillStyle = '#d0c69a';
-      mapCtx.fillRect(x - 2, y - 2, 4, 4);
-    }
-  }
-
-  // Rand
-  mapCtx.strokeStyle = '#c4c8a2';
-  mapCtx.lineWidth = 3;
-  mapCtx.beginPath();
-  mapCtx.arc(
-    centerX, centerY, WORLD_RADIUS * scale,
-    0, Math.PI * 2
-  );
-  mapCtx.stroke();
-
-  // Spieler
-  const px = mapX(wormPosition.x);
-  const py = mapY(wormPosition.z);
-
-  mapCtx.fillStyle = '#fff16b';
-  mapCtx.shadowColor = '#fff16b';
-  mapCtx.shadowBlur = 12;
-
-  mapCtx.beginPath();
-  mapCtx.arc(px, py, 6, 0, Math.PI * 2);
-  mapCtx.fill();
-
-  mapCtx.shadowBlur = 0;
-
-  mapCtx.fillStyle = 'white';
-  mapCtx.font = '12px Arial';
-  mapCtx.fillText('Du', px + 10, py - 9);
-}
-
-// ========================================
-// SPIELSTATUS
-// ========================================
-
-let lives = 3;
-let score = 0;
-let seconds = 0;
-
-const screen = document.getElementById('screen');
-
-function startGame() {
-  lives = 3;
-  score = 0;
-  seconds = 0;
-
-  wormPosition.set(
-    0, heightAt(0,0) + 0.30, 0
-  );
-
-  direction.set(0,0,-1);
-  headRotation = Math.PI;
-
-  trail.length = 0;
-
-  for (let i = 0; i < 150; i++) {
-    trail.push(wormPosition.clone());
-  }
-
-  segments.forEach((segment, i) => {
-    segment.position.set(
-      0, wormPosition.y, i * 0.2
-    );
-    segment.rotation.set(0, Math.PI, 0);
+  const metal = new THREE.MeshStandardMaterial({
+    color:0x9ba8a6,
+    metalness:0.85,
+    roughness:0.22
   });
 
-  attackState = 'waiting';
-  attackCooldown = 8;
-  attackTime = 0;
-  hitCooldown = 0;
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 7, 0.55),
+      metal
+    );
+    arm.position.set(side * 0.65, 0, 0);
+    arm.castShadow = true;
+    group.add(arm);
+  }
 
-  shadow.material.opacity = 0;
+  group.position.set(x, 8, z);
+  scene.add(group);
 
-  tweezers.position.set(0, 35, 0);
-  prongLeft.position.x = -0.65;
-  prongRight.position.x = 0.65;
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.8, 32),
+    new THREE.MeshBasicMaterial({
+      color:0x080b09,
+      transparent:true,
+      opacity:0.65,
+      depthWrite:false
+    })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x, heightAt(x,z) + 0.08, z);
+  scene.add(shadow);
 
-  cameraDistance = 13;
-
-  mapZoom = 1;
-  mapOffsetX = 0;
-  mapOffsetY = 0;
-  mapOpen = false;
-  mapScreen.style.display = 'none';
-
-  for (const key in keys) keys[key] = false;
-
-  document.getElementById('lives').textContent = lives;
-  document.getElementById('score').textContent = score;
-
-  document.getElementById('hud').style.display = 'block';
-  document.getElementById('help').style.display = 'block';
-
-  screen.style.display = 'none';
-  running = true;
+  tweezers.push({
+    group,
+    shadow,
+    x,
+    z,
+    timer:0,
+    phase:'warning',
+    warningTime:1.25,
+    attackTime:0.65,
+    finished:false
+  });
 }
 
-function endGame() {
-  running = false;
-  mapOpen = false;
-  mapScreen.style.display = 'none';
+let nextAttack = 2;
 
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('help').style.display = 'none';
+function updateTweezers(delta) {
+  nextAttack -= delta;
 
-  screen.style.display = 'flex';
+  if (nextAttack <= 0) {
+    createTweezerAttack();
+    nextAttack = 4 + Math.random() * 3;
+  }
 
-  screen.querySelector('h1').textContent = 'GAME OVER';
+  for (const t of tweezers) {
+    if (t.finished) continue;
+    t.timer += delta;
 
-  screen.querySelectorAll('p')[0].textContent =
-    'Dein Abenteuer ist vorbei. Punkte: ' + Math.floor(score);
+    if (t.phase === 'warning') {
+      // Schatten wird vor dem Angriff sichtbar
+      t.shadow.material.opacity =
+        0.45 + Math.sin(t.timer * 12) * 0.15;
 
-  document.getElementById('startBtn').textContent =
-    'NOCHMAL SPIELEN';
+      if (t.timer >= t.warningTime) {
+        t.phase = 'attack';
+        t.timer = 0;
+      }
+    } else if (t.phase === 'attack') {
+      const progress = Math.min(t.timer / t.attackTime, 1);
+      t.group.position.y = 8 - progress * 7;
+
+      if (progress >= 1) {
+        t.phase = 'return';
+        t.timer = 0;
+      }
+    } else if (t.phase === 'return') {
+      const progress = Math.min(t.timer / 0.8, 1);
+      t.group.position.y = 1 + progress * 7;
+
+      if (progress >= 1) {
+        t.finished = true;
+        scene.remove(t.group);
+        scene.remove(t.shadow);
+      }
+    }
+  }
 }
 
-document.getElementById('startBtn').addEventListener(
-  'click', startGame
-);
+// ------------------------------
+// KARTE
+// ------------------------------
 
-// ========================================
-// HAUPTSCHLEIFE
-// ========================================
+let mapVisible = false;
+const mapCanvas = document.getElementById('map');
+const mapCtx = mapCanvas.getContext('2d');
 
-let lastTime = performance.now();
+function drawMap() {
+  if (!mapVisible) return;
 
-function animate(now) {
+  const ctx = mapCtx;
+  const size = 420;
+  ctx.clearRect(0,0,size,size);
+  ctx.fillStyle = '#24382b';
+  ctx.fillRect(0,0,size,size);
+
+  const scale = size / (WORLD_RADIUS * 2);
+  const mx = x => size/2 + x * scale;
+  const mz = z => size/2 + z * scale;
+
+  ctx.strokeStyle = '#89917d';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(size/2,size/2,WORLD_RADIUS*scale,0,Math.PI*2);
+  ctx.stroke();
+
+  for (const obj of worldObjects) {
+    ctx.fillStyle =
+      obj.type === 'tree' ? '#557b45' :
+      obj.type === 'mushroom' ? '#d26a4d' : '#8d8c7c';
+    ctx.beginPath();
+    ctx.arc(mx(obj.x),mz(obj.z),3,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#f2dc72';
+  ctx.beginPath();
+  ctx.arc(mx(wormPosition.x),mz(wormPosition.z),6,0,Math.PI*2);
+  ctx.fill();
+}
+
+document.getElementById('startButton').addEventListener('click', () => {
+  document.getElementById('start').style.display = 'none';
+  clock.start();
+});
+
+// ------------------------------
+// SPIELSCHLEIFE
+// ------------------------------
+
+function animate() {
   requestAnimationFrame(animate);
 
-  const delta = Math.min(
-    (now - lastTime) / 1000,
-    0.04
-  );
+  const delta = Math.min(clock.getDelta(), 0.04);
 
-  lastTime = now;
+  if (document.getElementById('start').style.display === 'none') {
+    updateWorm(delta);
+    updateCamera(delta);
+    updateTweezers(delta);
+    drawMap();
 
-  if (running) {
-    if (!mapOpen) {
-      seconds += delta;
-
-      updateWorm(delta);
-      updateTweezers(delta);
-      updateCamera(delta);
-
-      score += delta;
-
-      document.getElementById('score').textContent =
-        Math.floor(score);
-
-      document.getElementById('area').textContent =
-        getArea(wormPosition.x, wormPosition.z);
-    } else {
-      drawMap();
-    }
+    document.getElementById('status').textContent =
+      sprinting ? 'SPRINT!' : 'Erkunde die Petrischale';
   }
 
   renderer.render(scene, camera);
 }
 
-requestAnimationFrame(animate);
+animate();
 
-// ========================================
+// ------------------------------
 // FENSTERGRÖSSE
-// ========================================
+// ------------------------------
 
 window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-
-  renderer.setSize(innerWidth, innerHeight);
-
-  if (mapOpen) drawMap();
+  renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
 </script>
 </body>
 </html>
