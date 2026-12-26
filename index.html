@@ -7,1010 +7,706 @@
 <title>WORM ESCAPE</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#101713;color:white;font-family:Arial,sans-serif}
+body{margin:0;overflow:hidden;background:#080d0b;color:white;font-family:Arial,sans-serif}
 canvas{display:block}
-#hud{position:fixed;top:16px;left:16px;z-index:5;background:#101b19dd;border:1px solid #71816c;border-radius:12px;padding:13px 16px;min-width:210px;pointer-events:none}
-#hud strong{color:#e7d77e;letter-spacing:2px}
-#hearts{font-size:24px;letter-spacing:3px;margin-top:7px}
-#sprintBar{height:9px;background:#303c35;border-radius:8px;overflow:hidden;margin-top:6px}
-#sprintFill{height:100%;width:100%;background:#e3d46e}
-#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;background:#101b19dd;padding:9px 14px;border-radius:9px;font-size:12px;color:#d8e0d7;pointer-events:none;white-space:nowrap}
-#mapScreen{display:none;position:fixed;inset:0;z-index:20;background:#17251d}
+#hud{position:fixed;top:16px;left:18px;z-index:5;text-shadow:0 2px 5px #000;font-weight:bold}
+#hearts{font-size:25px;letter-spacing:4px;color:#ff5151}
+#energyOuter{width:180px;height:12px;background:#333;border:1px solid #aaa;border-radius:10px;margin-top:8px;overflow:hidden}
+#energy{height:100%;width:100%;background:#e7d84c;transition:width .1s}
+#hint{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);color:#ddd;background:#0009;padding:9px 15px;border-radius:8px;font-size:13px;z-index:5;text-align:center}
+#start,#gameover{position:fixed;inset:0;z-index:20;background:radial-gradient(#26382d,#050806);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+h1{font-size:clamp(42px,8vw,85px);letter-spacing:8px;margin:0 0 10px;color:#e6dc8b;text-shadow:0 5px 20px #000}
+button{background:#d7c96d;color:#17180f;border:0;padding:15px 38px;border-radius:8px;font-size:19px;font-weight:bold;cursor:pointer;margin-top:22px}
+button:hover{background:#f3e68d}
+#mapPanel{position:fixed;inset:0;background:#101812f5;z-index:10;display:none}
 #mapCanvas{width:100%;height:100%;display:block}
-#mapTitle{position:absolute;top:20px;left:24px;font-size:22px;color:#e7d77e;letter-spacing:3px;pointer-events:none}
-#mapInfo{position:absolute;bottom:20px;left:24px;color:#e0e6d9;background:#101b19dd;padding:12px 16px;border-radius:10px;pointer-events:none}
-#mapClose{position:absolute;right:24px;top:18px;background:#c9b85e;color:#182018;border:0;border-radius:8px;padding:11px 18px;font-weight:bold;cursor:pointer}
-#start{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(#304634,#080d0b)}
-#startBox{width:min(90%,460px);text-align:center;padding:35px;background:#101a16;border:1px solid #829078;border-radius:18px}
-#start h1{font-size:42px;letter-spacing:5px;color:#e5d17b;margin:0 0 10px}
-button{cursor:pointer}
-#startButton{margin-top:20px;padding:14px 35px;background:#c7b75f;border:0;border-radius:9px;font-size:17px;font-weight:bold}
-#gameOver{display:none;position:fixed;inset:0;z-index:25;background:#080d0bdc;align-items:center;justify-content:center;text-align:center}
-#gameOverBox{background:#17231c;padding:35px;border:1px solid #879477;border-radius:16px}
-#gameOver h2{color:#e5d17b;font-size:34px}
+#mapTitle{position:absolute;top:18px;left:22px;font-size:20px;font-weight:bold;pointer-events:none}
+#mapHelp{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#000a;padding:10px 16px;border-radius:8px;color:#ddd;font-size:13px;pointer-events:none}
+#closeMap{position:absolute;right:22px;top:16px;margin:0;padding:10px 18px;font-size:15px}
+#gameover{display:none}
 </style>
 </head>
 <body>
-
 <div id="hud">
-  <strong>WORM ESCAPE</strong>
-  <div id="hearts">❤️❤️❤️❤️❤️</div>
-  <div style="font-size:12px;margin-top:9px">SPRINT-ENERGIE</div>
-  <div id="sprintBar"><div id="sprintFill"></div></div>
-  <div id="sprintText" style="font-size:11px;margin-top:5px">Bereit</div>
-  <div id="status" style="font-size:12px;margin-top:8px">Erkunde die Petrischale</div>
+  <div id="hearts">♥ ♥ ♥ ♥ ♥</div>
+  <div style="font-size:12px;margin-top:7px">SPRINT</div>
+  <div id="energyOuter"><div id="energy"></div></div>
 </div>
-
-<div id="help">W/S fahren · A/D lenken · SHIFT Sprint · Linksklick Dashattacke · Rechtsklick Ausweichen · E Karte</div>
-
-<div id="mapScreen">
-  <canvas id="mapCanvas"></canvas>
-  <div id="mapTitle">WORM ESCAPE – KARTE</div>
-  <div id="mapInfo">Gelber Punkt: Du · Gelbe Kreise: Heil-Kügelchen<br>Die feindlichen Würmer werden nicht angezeigt.</div>
-  <button id="mapClose">SCHLIESSEN (E)</button>
-</div>
+<div id="hint">W vorwärts · S bremsen/rückwärts · A rechts · D links · Linksklick Angriff · Rechtsklick Rolle · E Karte</div>
 
 <div id="start">
-  <div id="startBox">
-    <h1>WORM ESCAPE</h1>
-    <p>Ein kleiner Wurm. Eine riesige Petrischale.<br>100 gefährliche Gegner. Und ein Labor voller Gefahren.</p>
-    <p style="font-size:13px;color:#c4d0c2">Tipp: Klicke ins Spiel, um die Maus-Kamerasteuerung zu aktivieren.</p>
-    <button id="startButton">SPIEL STARTEN</button>
-  </div>
+  <h1>WORM ESCAPE</h1>
+  <p>Ein kleiner Wurm. Eine riesige Welt. Ein gefährliches Labor.</p>
+  <p>Erkunde die Petrischale und finde einen Weg hinaus.</p>
+  <button id="startButton">SPIEL STARTEN</button>
 </div>
 
-<div id="gameOver">
-  <div id="gameOverBox">
-    <h2>GAME OVER</h2>
-    <p>Dein Wurm hat keine Herzen mehr.</p>
-    <button id="restartButton">NOCHMAL SPIELEN</button>
-  </div>
+<div id="gameover">
+  <h1>GAME OVER</h1>
+  <p>Dein Abenteuer ist vorbei.</p>
+  <button onclick="location.reload()">NOCHMAL SPIELEN</button>
+</div>
+
+<div id="mapPanel">
+  <div id="mapTitle">WELTKARTE</div>
+  <button id="closeMap">SCHLIESSEN (E)</button>
+  <canvas id="mapCanvas"></canvas>
+  <div id="mapHelp">Maus ziehen: Karte verschieben · Mausrad: zoomen · E: zurück zum Spiel</div>
 </div>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-// =====================================================
-// BASIS
-// =====================================================
-
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101a18);
-scene.fog = new THREE.Fog(0x101a18, 48, 125);
+scene.background = new THREE.Color(0x101a16);
+scene.fog = new THREE.FogExp2(0x101a16, 0.0018);
 
-const camera = new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,300);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 1800);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.1;
 document.body.appendChild(renderer.domElement);
 
-const clock = new THREE.Clock();
-const WORLD_RADIUS = 60;
-const keys = {};
-let gameStarted = false;
-let gameEnded = false;
-let mapVisible = false;
-let hearts = 5;
-
-scene.add(new THREE.HemisphereLight(0xc5d9c4,0x29362b,2.0));
-
-const sun = new THREE.DirectionalLight(0xffe8bd,2.3);
-sun.position.set(-35,55,25);
-sun.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xb9d6c5,0x263021,2.0));
+const sun = new THREE.DirectionalLight(0xffe8c1,2.3);
+sun.position.set(-100,180,90);
+sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-75;
-sun.shadow.camera.right=75;
-sun.shadow.camera.top=75;
-sun.shadow.camera.bottom=-75;
+sun.shadow.camera.left=-180;
+sun.shadow.camera.right=180;
+sun.shadow.camera.top=180;
+sun.shadow.camera.bottom=-180;
 scene.add(sun);
 
-const fillLight = new THREE.PointLight(0x8ba9a1,35,90);
-fillLight.position.set(20,18,-25);
-scene.add(fillLight);
+const WORLD_RADIUS = 500;
+const ENEMY_COUNT = 33;
+const SPAWN_SAFE_RADIUS = 10;
+const clock = new THREE.Clock();
+const keys = {};
+const obstacles = [];
+const enemies = [];
+const pellets = [];
+const mapLandmarks = [];
+let started=false, gameEnded=false, mapOpen=false;
+let hearts=5, sprintEnergy=1, sprinting=false, sprintTime=0;
+let attackCooldown=0, dodgeTime=0, invulnerable=0;
+let cameraYaw=0, cameraPitch=0.62, cameraDistance=20;
+let dragging=false, lastMouseX=0, lastMouseY=0, lastMouseMove=0;
+let playerYaw=0, playerSpeed=0;
+let playerDash=null;
+let mapZoom=1, mapOffsetX=0, mapOffsetY=0, mapDragging=false;
+let mapLastX=0,mapLastY=0;
+const clockStart = performance.now();
 
-// =====================================================
-// GELÄNDE
-// =====================================================
-
-function heightAt(x,z){
-  return Math.sin(x*.085)*1.1+
-         Math.cos(z*.105)*.9+
-         Math.sin((x+z)*.055)*1.5+
-         Math.cos(Math.sqrt(x*x+z*z)*.12)*.6;
-}
-
-const groundGeo = new THREE.PlaneGeometry(120,120,150,150);
+const groundMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
+const groundGeo = new THREE.CircleGeometry(WORLD_RADIUS,180);
 groundGeo.rotateX(-Math.PI/2);
-const gp = groundGeo.attributes.position;
-for(let i=0;i<gp.count;i++){
-  const x=gp.getX(i),z=gp.getZ(i);
-  gp.setY(i,heightAt(x,z));
+const pos=groundGeo.attributes.position;
+const colors=[];
+for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i);
+  const n=Math.sin(x*.035)*Math.cos(z*.031)*.12 + Math.sin(x*.012+z*.016)*.16;
+  const c=new THREE.Color().setRGB(.12+n,.19+n,.105+n*.5);
+  colors.push(c.r,c.g,c.b);
 }
-groundGeo.computeVertexNormals();
-
-const ground = new THREE.Mesh(
-  groundGeo,
-  new THREE.MeshStandardMaterial({
-    color:0x657c4d,roughness:1,side:THREE.DoubleSide
-  })
-);
+groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+const ground=new THREE.Mesh(groundGeo,groundMat);
+ground.position.y=-.35;
 ground.receiveShadow=true;
 scene.add(ground);
 
-const base = new THREE.Mesh(
-  new THREE.CircleGeometry(62,120),
-  new THREE.MeshStandardMaterial({color:0x27352d})
+const dish = new THREE.Mesh(
+  new THREE.CylinderGeometry(WORLD_RADIUS+2,WORLD_RADIUS+2,5,180,1,true),
+  new THREE.MeshStandardMaterial({color:0x263b36,roughness:.3,metalness:.25,side:THREE.DoubleSide})
 );
-base.rotation.x=-Math.PI/2;
-base.position.y=-2.6;
-scene.add(base);
+dish.position.y=-2.8;
+scene.add(dish);
 
-const rim = new THREE.Mesh(
-  new THREE.TorusGeometry(60,1.15,14,140),
-  new THREE.MeshStandardMaterial({
-    color:0x9ca9a3,metalness:.7,roughness:.23
-  })
+const rim=new THREE.Mesh(
+  new THREE.TorusGeometry(WORLD_RADIUS,2.3,12,180),
+  new THREE.MeshStandardMaterial({color:0x77958c,metalness:.65,roughness:.25})
 );
 rim.rotation.x=Math.PI/2;
-rim.position.y=-.5;
+rim.position.y=0.5;
 scene.add(rim);
 
-// =====================================================
-// PFLANZEN UND BÄUME – EINZELNE BLÄTTER
-// =====================================================
+// Leicht hügeliges Gelände
+const hillMat=new THREE.MeshStandardMaterial({color:0x334a32,roughness:1});
+for(let i=0;i<55;i++){
+  const a=Math.random()*Math.PI*2;
+  const r=25+Math.random()*(WORLD_RADIUS-45);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const h=2+Math.random()*9;
+  const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),hillMat);
+  hill.position.set(x,h*.25,z);
+  hill.scale.set(8+Math.random()*16,h,8+Math.random()*16);
+  hill.castShadow=true;hill.receiveShadow=true;
+  scene.add(hill);
+}
 
-const worldObjects=[];
-const treeTrunkMat=new THREE.MeshStandardMaterial({color:0x65472d,roughness:1});
-const leafMats=[
-  new THREE.MeshStandardMaterial({color:0x355c36,roughness:.9}),
-  new THREE.MeshStandardMaterial({color:0x477345,roughness:.9}),
-  new THREE.MeshStandardMaterial({color:0x66864a,roughness:.9}),
-  new THREE.MeshStandardMaterial({color:0x294b32,roughness:.9})
-];
-const leafGeo=new THREE.SphereGeometry(.22,7,6);
-const trunkGeo=new THREE.CylinderGeometry(.12,.2,1.5,7);
-const branchGeo=new THREE.CylinderGeometry(.045,.08,1,6);
+// Instanzierte Blätter und Gras für bessere Performance
+const leafGeo=new THREE.SphereGeometry(1,6,5);
+const leafMat=new THREE.MeshStandardMaterial({color:0x527a3f,roughness:1});
+const leafInstances=new THREE.InstancedMesh(leafGeo,leafMat,8500);
+leafInstances.castShadow=true;
+const dummy=new THREE.Object3D();
+let leafIndex=0;
 
-function addTree(x,z,scale=1){
-  const y=heightAt(x,z);
+const trunkMat=new THREE.MeshStandardMaterial({color:0x493426,roughness:1});
+const branchMat=new THREE.MeshStandardMaterial({color:0x59402b,roughness:1});
+const treePositions=[];
+function addTree(x,z,size=1){
   const group=new THREE.Group();
-
-  const trunk=new THREE.Mesh(trunkGeo,treeTrunkMat);
-  trunk.position.y=.75*scale;
-  trunk.scale.set(scale,scale,scale);
-  trunk.castShadow=true;
-  group.add(trunk);
-
-  // Äste
-  for(let b=0;b<5;b++){
-    const branch=new THREE.Mesh(branchGeo,treeTrunkMat);
-    const angle=b*Math.PI*2/5;
-    branch.position.set(
-      Math.cos(angle)*.35*scale,
-      (.9+b*.1)*scale,
-      Math.sin(angle)*.35*scale
-    );
-    branch.rotation.z=-Math.cos(angle)*.8;
-    branch.rotation.x=Math.sin(angle)*.8;
-    branch.scale.set(scale,scale,scale);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28*size,.48*size,4.4*size,7),trunkMat);
+  trunk.position.y=2.2*size;trunk.castShadow=true;group.add(trunk);
+  for(let b=0;b<4;b++){
+    const branch=new THREE.Mesh(new THREE.CylinderGeometry(.09*size,.17*size,2.2*size,5),branchMat);
+    const angle=b*Math.PI/2+Math.random();
+    branch.position.set(Math.cos(angle)*.8*size,3.2*size,Math.sin(angle)*.8*size);
+    branch.rotation.z=Math.cos(angle)*-.65;
+    branch.rotation.x=Math.sin(angle)*.65;
     group.add(branch);
   }
-
-  // Viele einzelne Blätter
-  for(let i=0;i<85;i++){
-    const leaf=new THREE.Mesh(leafGeo,leafMats[i%leafMats.length]);
+  group.position.set(x,0,z);scene.add(group);
+  const count=75;
+  for(let i=0;i<count;i++){
     const a=Math.random()*Math.PI*2;
-    const r=Math.random()*.95*scale;
-    leaf.position.set(
-      Math.cos(a)*r,
-      (1.6+Math.random()*1.5)*scale,
-      Math.sin(a)*r
-    );
-    leaf.scale.set(
-      .65+Math.random()*.7,
-      .7+Math.random()*.8,
-      .65+Math.random()*.7
-    );
-    leaf.castShadow=true;
-    group.add(leaf);
+    const rr=Math.random()*3.4*size;
+    dummy.position.set(x+Math.cos(a)*rr,(3.2+Math.random()*4.0)*size,z+Math.sin(a)*rr);
+    dummy.rotation.set(Math.random()*2,Math.random()*6,Math.random()*2);
+    const s=(.35+Math.random()*.65)*size;
+    dummy.scale.set(s*1.25,s*.65,s);
+    dummy.updateMatrix();
+    if(leafIndex<8500)leafInstances.setMatrixAt(leafIndex++,dummy.matrix);
   }
-
-  group.position.set(x,y,z);
-  scene.add(group);
-  worldObjects.push({x,z,type:'tree'});
+  obstacles.push({x,z,r:1.1*size});
+  treePositions.push({x,z});
+  mapLandmarks.push({x,z,type:'tree'});
 }
-
-function addRock(x,z,s=1){
-  const rock=new THREE.Mesh(
-    new THREE.DodecahedronGeometry(.65*s,1),
-    new THREE.MeshStandardMaterial({color:0x77796c,roughness:1})
-  );
-  rock.position.set(x,heightAt(x,z)+.25*s,z);
-  rock.rotation.set(Math.random(),Math.random(),Math.random());
-  rock.castShadow=true;
-  rock.receiveShadow=true;
-  scene.add(rock);
-  worldObjects.push({x,z,type:'rock'});
+for(let i=0;i<90;i++){
+  const a=Math.random()*Math.PI*2,r=25+Math.random()*450;
+  addTree(Math.cos(a)*r,Math.sin(a)*r,.65+Math.random()*.85);
 }
+leafInstances.count=leafIndex;
+leafInstances.instanceMatrix.needsUpdate=true;
+scene.add(leafInstances);
 
-function addMushroom(x,z){
-  const group=new THREE.Group();
-  const stem=new THREE.Mesh(
-    new THREE.CylinderGeometry(.12,.17,.5,8),
-    new THREE.MeshStandardMaterial({color:0xe7ddc4})
-  );
-  stem.position.y=.25;
-  group.add(stem);
-
-  const cap=new THREE.Mesh(
-    new THREE.SphereGeometry(.4,12,8),
-    new THREE.MeshStandardMaterial({color:0xb94c3c})
-  );
-  cap.scale.y=.55;
-  cap.position.y=.55;
-  group.add(cap);
-
-  group.position.set(x,heightAt(x,z),z);
-  scene.add(group);
-  worldObjects.push({x,z,type:'mushroom'});
-}
-
-function addGrass(x,z){
-  const group=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0x789451,side:THREE.DoubleSide});
-  for(let i=0;i<5;i++){
-    const blade=new THREE.Mesh(new THREE.PlaneGeometry(.09,.55),mat);
-    blade.position.set((Math.random()-.5)*.3,.25,(Math.random()-.5)*.3);
-    blade.rotation.y=Math.random()*Math.PI;
-    blade.rotation.x=-.2;
-    group.add(blade);
-  }
-  group.position.set(x,heightAt(x,z),z);
-  scene.add(group);
-}
-
-for(let i=0;i<95;i++){
-  const a=Math.random()*Math.PI*2;
-  const r=8+Math.random()*48;
+// Felsen mit Kollision
+const rockMat=new THREE.MeshStandardMaterial({color:0x66695d,roughness:1});
+const rocks=[];
+for(let i=0;i<100;i++){
+  const a=Math.random()*Math.PI*2,r=18+Math.random()*465;
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
-  if(Math.random()<.62)addTree(x,z,.75+Math.random()*.6);
-  else addRock(x,z,.6+Math.random()*.9);
-}
-for(let i=0;i<45;i++){
-  const a=Math.random()*Math.PI*2,r=5+Math.random()*48;
-  addMushroom(Math.cos(a)*r,Math.sin(a)*r);
-}
-for(let i=0;i<240;i++){
-  const a=Math.random()*Math.PI*2,r=4+Math.random()*52;
-  addGrass(Math.cos(a)*r,Math.sin(a)*r);
+  const s=.8+Math.random()*2.8;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(s,1),rockMat);
+  rock.position.set(x,s*.65,z);
+  rock.rotation.set(Math.random(),Math.random()*3,Math.random());
+  rock.scale.y=.65+Math.random()*.6;
+  rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
+  obstacles.push({x,z,r:s*.9+0.6});
+  rocks.push({x,z,r:s});
+  mapLandmarks.push({x,z,type:'rock'});
 }
 
 // Ruinen
-const ruinMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1});
-for(let area=0;area<3;area++){
-  const cx=(area-1)*21,cz=-24;
-  for(let j=0;j<7;j++){
-    const pillar=new THREE.Mesh(
-      new THREE.BoxGeometry(1.2,2.5+Math.random()*1.4,1.2),
-      ruinMat
-    );
-    pillar.position.set(cx+(j%3)*2.6,heightAt(cx,cz)+1.5,cz+Math.floor(j/3)*3);
-    pillar.rotation.y=Math.random()*.2;
-    pillar.castShadow=true;
-    scene.add(pillar);
+const ruinMat=new THREE.MeshStandardMaterial({color:0x77796b,roughness:1});
+for(let i=0;i<8;i++){
+  const a=i*Math.PI/4+.2,r=180+Math.random()*210;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const group=new THREE.Group();
+  for(let p=0;p<5;p++){
+    const pillar=new THREE.Mesh(new THREE.BoxGeometry(1.5,5+Math.random()*2,1.5),ruinMat);
+    const ang=p*Math.PI*2/5;
+    pillar.position.set(Math.cos(ang)*5,2.5,Math.sin(ang)*5);
+    pillar.castShadow=true;group.add(pillar);
+    obstacles.push({x:x+Math.cos(ang)*5,z:z+Math.sin(ang)*5,r:1.25});
   }
+  group.position.set(x,0,z);scene.add(group);
+  mapLandmarks.push({x,z,type:'ruin'});
 }
 
-// =====================================================
-// WURM-MODELL
-// =====================================================
+// Grasbüschel als InstancedMesh
+const grassGeo=new THREE.ConeGeometry(.12,1,3);
+const grassMat=new THREE.MeshStandardMaterial({color:0x668447,roughness:1});
+const grass=new THREE.InstancedMesh(grassGeo,grassMat,1800);
+for(let i=0;i<1800;i++){
+  const a=Math.random()*Math.PI*2,r=12+Math.random()*470;
+  dummy.position.set(Math.cos(a)*r,.45,Math.sin(a)*r);
+  dummy.rotation.set(0,Math.random()*6,0);
+  const s=.3+Math.random()*.7;
+  dummy.scale.set(s,s,s);
+  dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);
+}
+grass.instanceMatrix.needsUpdate=true;
+scene.add(grass);
 
-const wormHeadGeo=new THREE.SphereGeometry(.34,20,16);
-const wormBodyGeo=new THREE.SphereGeometry(.27,14,12);
-const eyeGeo=new THREE.SphereGeometry(.06,12,10);
-const playerMat=new THREE.MeshStandardMaterial({color:0xe0ce69,roughness:.7});
-const playerBodyMat=new THREE.MeshStandardMaterial({color:0xc1ad50,roughness:.75});
-const enemyMat=new THREE.MeshStandardMaterial({color:0x287b3b,roughness:.7});
-const enemyBodyMat=new THREE.MeshStandardMaterial({color:0x1e6330,roughness:.75});
-const eyeMat=new THREE.MeshStandardMaterial({color:0x11120e});
+// Pilze
+const mushroomStem=new THREE.MeshStandardMaterial({color:0xe4d9bd});
+const mushroomTop=new THREE.MeshStandardMaterial({color:0xa94d3b});
+for(let i=0;i<55;i++){
+  const a=Math.random()*Math.PI*2,r=15+Math.random()*460;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r,s=.35+Math.random()*.7;
+  const g=new THREE.Group();
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.18*s,.65*s,7),mushroomStem);
+  stem.position.y=.32*s;g.add(stem);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(.4*s,8,6),mushroomTop);
+  top.scale.y=.45;top.position.y=.68*s;g.add(top);
+  g.position.set(x,0,z);scene.add(g);
+  mapLandmarks.push({x,z,type:'mushroom'});
+}
 
+// Playerwurm – ohne Augen
+const player=new THREE.Group();
+scene.add(player);
+const wormMat=new THREE.MeshStandardMaterial({color:0xd4c35c,roughness:.55});
+const wormHead=new THREE.Mesh(new THREE.SphereGeometry(.8,16,12),wormMat);
+wormHead.scale.set(1.25,.72,.95);
+wormHead.position.y=.9;
+wormHead.castShadow=true;
+player.add(wormHead);
+const playerSegments=[];
+for(let i=0;i<12;i++){
+  const seg=new THREE.Mesh(new THREE.SphereGeometry(.65-i*.025,12,9),wormMat);
+  seg.scale.y=.68;seg.position.set(0,.72,-(i+1)*.72);
+  seg.castShadow=true;player.add(seg);playerSegments.push(seg);
+}
+player.position.set(0,0,0);
+const trail=[];
+
+// Gegnerwürmer
+const enemyMat=new THREE.MeshStandardMaterial({color:0x3b9b55,roughness:.55});
+const enemyDark=new THREE.MeshStandardMaterial({color:0x174b2c});
 function makeWorm(isEnemy=false){
-  const root=new THREE.Group();
-  const head=new THREE.Group();
-  root.add(head);
+  const group=new THREE.Group();
+  const mat=isEnemy?enemyMat:wormMat;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(isEnemy?1.0:.8,12,9),mat);
+  head.scale.set(1.25,.72,.95);head.position.y=.95;head.castShadow=true;group.add(head);
+  if(isEnemy){
+    const eyeMat=new THREE.MeshStandardMaterial({color:0x07140b});
+    for(const side of [-1,1]){
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.12,7,6),eyeMat);
+      eye.position.set(side*.42,1.25,.35);group.add(eye);
+    }
+  }
+  const segs=[];
+  for(let i=0;i<10;i++){
+    const seg=new THREE.Mesh(new THREE.SphereGeometry(isEnemy?.72-i*.025:.65-i*.025,9,7),mat);
+    seg.scale.y=.68;seg.position.set(0,.7,-(i+1)*.7);
+    group.add(seg);segs.push(seg);
+  }
+  return {group,head,segs,trail:[],dash:null,attackWait:Math.random()*3,hit:false};
+}
 
-  const headMesh=new THREE.Mesh(wormHeadGeo,isEnemy?enemyMat:playerMat);
-  headMesh.scale.set(1, .9, 1.15);
-  headMesh.castShadow=true;
-  head.add(headMesh);
+function randomWorldPoint(min=18,max=470){
+  const a=Math.random()*Math.PI*2;
+  const r=min+Math.random()*(max-min);
+  return {x:Math.cos(a)*r,z:Math.sin(a)*r};
+}
+function safeEnemySpawn(){
+  for(let tries=0;tries<1000;tries++){
+    const p=randomWorldPoint(18,470);
+    if(Math.hypot(p.x,p.z)<SPAWN_SAFE_RADIUS+2)continue;
+    if(Math.hypot(p.x-player.position.x,p.z-player.position.z)<18)continue;
+    return p;
+  }
+  return {x:30,z:30};
+}
+function spawnEnemy(){
+  const p=safeEnemySpawn();
+  const w=makeWorm(true);
+  w.group.position.set(p.x,0,p.z);
+  w.yaw=Math.random()*Math.PI*2;
+  w.group.rotation.y=w.yaw;
+  w.hp=1;
+  w.speed=3+Math.random()*1.5;
+  w.attackWait=1+Math.random()*4;
+  scene.add(w.group);
+  enemies.push(w);
+}
+for(let i=0;i<ENEMY_COUNT;i++)spawnEnemy();
 
-  // Augen auf der Vorderseite: Wurm schaut in Richtung -Z
+// Heil-Pellets
+const pelletGeo=new THREE.SphereGeometry(.42,10,8);
+const pelletMat=new THREE.MeshStandardMaterial({color:0xffe34f,emissive:0x9b7611,emissiveIntensity:1.5});
+function spawnPellet(){
+  const p=randomWorldPoint(15,465);
+  const m=new THREE.Mesh(pelletGeo,pelletMat);
+  m.position.set(p.x,.7,p.z);
+  m.castShadow=true;scene.add(m);
+  pellets.push({mesh:m,x:p.x,z:p.z,active:true,respawn:0});
+}
+for(let i=0;i<35;i++)spawnPellet();
+
+// Tweezers-Warnung und Angriff
+const shadowMat=new THREE.MeshBasicMaterial({color:0x020403,transparent:true,opacity:.55,depthWrite:false});
+const warning=new THREE.Mesh(new THREE.CircleGeometry(5.5,32),shadowMat);
+warning.rotation.x=-Math.PI/2;warning.position.y=.08;warning.visible=false;scene.add(warning);
+const tweezerMat=new THREE.MeshStandardMaterial({color:0x9aabb0,metalness:.8,roughness:.22});
+const tweezerGroup=new THREE.Group();scene.add(tweezerGroup);
+function buildTweezer(){
+  tweezerGroup.clear();
   for(const side of [-1,1]){
-    const eye=new THREE.Mesh(eyeGeo,eyeMat);
-    eye.position.set(side*.15,.12,-.28);
-    head.add(eye);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.7,12,.8),tweezerMat);
+    arm.position.set(side*1.4,0,0);arm.rotation.z=side*.13;
+    arm.castShadow=true;tweezerGroup.add(arm);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(.55,2.8,8),tweezerMat);
+    tip.position.set(side*2.1,-6.6,0);tip.rotation.z=Math.PI;
+    tweezerGroup.add(tip);
   }
+}
+buildTweezer();
+let tweezerTimer=5+Math.random()*3,tweezerState='idle',tweezerStateTime=0;
+let tweezerX=0,tweezerZ=0;
 
-  const segments=[];
-  for(let i=0;i<12;i++){
-    const s=new THREE.Mesh(wormBodyGeo,isEnemy?enemyBodyMat:playerBodyMat);
-    s.scale.set(1-i*.025,1-i*.018,1);
-    s.castShadow=true;
-    scene.add(s);
-    segments.push(s);
+function collides(x,z,radius=.85){
+  if(Math.hypot(x,z)>WORLD_RADIUS-5)return true;
+  for(const o of obstacles){
+    const dx=x-o.x,dz=z-o.z;
+    const min=radius+o.r;
+    if(dx*dx+dz*dz<min*min)return true;
   }
-
-  scene.add(root);
-  return {root,head,segments};
+  return false;
+}
+function moveWithCollision(obj,dx,dz,radius){
+  const nx=obj.position.x+dx,nz=obj.position.z+dz;
+  if(!collides(nx,nz,radius)){obj.position.x=nx;obj.position.z=nz;return;}
+  if(!collides(obj.position.x+dx,obj.position.z,radius))obj.position.x+=dx;
+  if(!collides(obj.position.x,obj.position.z+dz,radius))obj.position.z+=dz;
 }
 
-const player=makeWorm(false);
-const playerPosition=new THREE.Vector3(0,heightAt(0,0)+.35,0);
-let playerYaw=0;
-let playerSpeed=1.44;
-let playerTrail=[];
-for(let i=0;i<250;i++){
-  playerTrail.push(new THREE.Vector3(0,heightAt(0,0)+.35,i*.075));
-}
-
-// =====================================================
-// SPIELER-ANIMATIONEN UND KAMPF
-// =====================================================
-
-let sprintEnergy=1;
-let sprinting=false;
-let sprintDurationLeft=0;
-let dashCooldown=0;
-let dodgeCooldown=0;
-let playerDash=null;
-let dodgeTimer=0;
-let dodgeDirection=1;
-let playerCurl=0;
-let hurtFlash=0;
-let invulnerable=0;
-
-function updatePlayer(delta){
-  if(dashCooldown>0)dashCooldown-=delta;
-  if(dodgeCooldown>0)dodgeCooldown-=delta;
-  if(invulnerable>0)invulnerable-=delta;
-  if(hurtFlash>0)hurtFlash-=delta;
-
-  // Lenken wie in einem Autospiel
-  const steering=(keys['a']||keys['arrowleft']?1:0)-
-                 (keys['d']||keys['arrowright']?1:0);
-  const moving=keys['w']||keys['arrowup']||keys['s']||keys['arrowdown'];
-
-  const reverse=keys['s']||keys['arrowdown'];
-  const forwardInput=keys['w']||keys['arrowup'];
-
-  let steeringPower=moving?1:.55;
-  playerYaw+=steering*2.25*steeringPower*delta;
-
-  const forward=new THREE.Vector3(
-    Math.sin(playerYaw),0,-Math.cos(playerYaw)
-  );
-
-  let speed=playerSpeed;
-
-  // Sprint: doppelte normale Geschwindigkeit.
-  // Energie entspricht direkt der möglichen Sprintdauer.
-  if(sprinting){
-    speed*=2;
-    sprintDurationLeft-=delta;
-    sprintEnergy=Math.max(0,sprintDurationLeft/5);
-    if(sprintDurationLeft<=0)sprinting=false;
-  }else{
-    sprintEnergy=Math.min(1,sprintEnergy+delta/5);
-    if(keys['shift']&&sprintEnergy>0){
-      sprinting=true;
-      sprintDurationLeft=sprintEnergy*5;
-    }
+// Maussteuerung für Kamera
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('mousedown',e=>{
+  if(!started||mapOpen)return;
+  if(e.button===0){startPlayerDash();}
+  if(e.button===2){startDodge();}
+  if(e.button===1){dragging=true;lastMouseX=e.clientX;lastMouseY=e.clientY;}
+});
+window.addEventListener('mouseup',()=>dragging=false);
+window.addEventListener('mousemove',e=>{
+  if(dragging){
+    cameraYaw-=(e.clientX-lastMouseX)*.006;
+    cameraPitch=THREE.MathUtils.clamp(cameraPitch+(e.clientY-lastMouseY)*.004,.25,1.15);
+    lastMouseX=e.clientX;lastMouseY=e.clientY;
+    lastMouseMove=performance.now();
   }
-
-  if(forwardInput){
-    playerPosition.addScaledVector(forward,speed*delta);
-  }
-  if(reverse){
-    playerPosition.addScaledVector(forward,-speed*.55*delta);
-  }
-
-  // Dashattacke
-  if(playerDash){
-    playerDash.time+=delta;
-    const t=playerDash.time;
-    const total=.48;
-    if(t<.16){
-      playerCurl=Math.sin(t/.16*Math.PI/2);
-    }else{
-      playerCurl=Math.max(0,1-(t-.16)/.32);
-      playerPosition.addScaledVector(playerDash.direction,12*delta);
-    }
-    if(t>=total){
-      playerDash=null;
-      playerCurl=0;
-    }
-  }
-
-  // Ausweichrolle nach rechts
-  if(dodgeTimer>0){
-    dodgeTimer-=delta;
-    const side=new THREE.Vector3(
-      Math.cos(playerYaw),0,Math.sin(playerYaw)
-    );
-    playerPosition.addScaledVector(side, dodgeDirection*5*delta);
-    player.root.rotation.z=Math.sin((.22-dodgeTimer)/.22*Math.PI)*Math.PI*2;
-  }else{
-    player.root.rotation.z=0;
-  }
-
-  const dist=Math.hypot(playerPosition.x,playerPosition.z);
-  if(dist>WORLD_RADIUS-3){
-    playerPosition.x*= (WORLD_RADIUS-3)/dist;
-    playerPosition.z*= (WORLD_RADIUS-3)/dist;
-  }
-
-  playerPosition.y=heightAt(playerPosition.x,playerPosition.z)+.35;
-  player.root.position.copy(playerPosition);
-  player.root.rotation.y=playerYaw;
-  player.head.scale.set(1+playerCurl*.25,1-playerCurl*.25,1+playerCurl*.3);
-
-  // Wegverlauf
-  if(playerTrail[0].distanceTo(playerPosition)>.07){
-    playerTrail.unshift(playerPosition.clone());
-    if(playerTrail.length>250)playerTrail.pop();
-  }
-
-  for(let i=0;i<player.segments.length;i++){
-    const idx=Math.min((i+1)*4,playerTrail.length-1);
-    const p=playerTrail[idx];
-    const target=new THREE.Vector3(p.x,heightAt(p.x,p.z)+.29,p.z);
-    player.segments[i].position.lerp(target,1-Math.exp(-15*delta));
-  }
-
-  document.getElementById('sprintFill').style.width=(sprintEnergy*100)+'%';
-  document.getElementById('sprintText').textContent=
-    sprinting?'SPRINT!':(sprintEnergy*5).toFixed(1)+' Sekunden verfügbar';
-}
+});
+renderer.domElement.addEventListener('wheel',e=>{
+  cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.025,9,38);
+});
+window.addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==='e'&&started)toggleMap();
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
+});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
 function startPlayerDash(){
-  if(!gameStarted||gameEnded||mapVisible||playerDash||dashCooldown>0)return;
-  const direction=new THREE.Vector3(Math.sin(playerYaw),0,-Math.cos(playerYaw));
-  playerDash={time:0,direction};
-  dashCooldown=1;
+  if(!started||gameEnded||mapOpen||attackCooldown>0||playerDash)return;
+  attackCooldown=1;
+  const dir=new THREE.Vector3(Math.sin(playerYaw),0,-Math.cos(playerYaw));
+  playerDash={time:.42,dir:dir.clone(),hit:new Set()};
 }
-
 function startDodge(){
-  if(!gameStarted||gameEnded||mapVisible||dodgeTimer>0||dodgeCooldown>0)return;
-  dodgeTimer=.32;
-  dodgeCooldown=.8;
-  dodgeDirection=1;
-  invulnerable=.38;
+  if(!started||gameEnded||mapOpen||dodgeTime>0)return;
+  dodgeTime=.55;invulnerable=.65;
 }
-
-// =====================================================
-// 100 FEINDLICHE WÜRMER
-// =====================================================
-
-const enemies=[];
-const ENEMY_COUNT=100;
-
-function randomWorldPoint(minRadius=8,maxRadius=55){
-  const a=Math.random()*Math.PI*2;
-  const r=minRadius+Math.random()*(maxRadius-minRadius);
-  return new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r);
+function toggleMap(){
+  mapOpen=!mapOpen;
+  document.getElementById('mapPanel').style.display=mapOpen?'block':'none';
+  if(mapOpen)drawMap();
 }
+document.getElementById('closeMap').onclick=toggleMap;
+document.getElementById('startButton').onclick=()=>{
+  document.getElementById('start').style.display='none';
+  started=true;
+  lastMouseMove=performance.now();
+};
+document.addEventListener('contextmenu',e=>e.preventDefault());
 
-function createEnemy(){
-  const model=makeWorm(true);
-  const p=randomWorldPoint();
-  p.y=heightAt(p.x,p.z)+.4;
-  model.root.position.copy(p);
+// Vollbildkarte
+const mapCanvas=document.getElementById('mapCanvas');
+const mapCtx=mapCanvas.getContext('2d');
+function resizeMap(){
+  const d=Math.min(devicePixelRatio||1,2);
+  mapCanvas.width=innerWidth*d;mapCanvas.height=innerHeight*d;
+  mapCtx.setTransform(d,0,0,d,0,0);
+  if(mapOpen)drawMap();
+}
+function drawMap(){
+  const w=innerWidth,h=innerHeight;
+  mapCtx.clearRect(0,0,w,h);
+  mapCtx.fillStyle='#142019';mapCtx.fillRect(0,0,w,h);
+  const scale=Math.min(w,h)*.43/WORLD_RADIUS*mapZoom;
+  const cx=w/2+mapOffsetX,cy=h/2+mapOffsetY;
+  mapCtx.save();mapCtx.translate(cx,cy);mapCtx.scale(scale,-scale);
+  mapCtx.beginPath();mapCtx.arc(0,0,WORLD_RADIUS,0,Math.PI*2);
+  mapCtx.fillStyle='#344c32';mapCtx.fill();
+  mapCtx.strokeStyle='#8aab9c';mapCtx.lineWidth=4/scale;mapCtx.stroke();
 
-  const enemy={
-    model,
-    position:p.clone(),
-    yaw:Math.random()*Math.PI*2,
-    trail:[],
-    state:'wander',
-    stateTimer:Math.random()*3,
-    dashTimer:2+Math.random()*5,
-    dash:null,
-    curl:0,
-    health:1,
-    hitCooldown:0,
-    alive:true
-  };
-
-  for(let i=0;i<100;i++){
-    enemy.trail.push(p.clone().add(new THREE.Vector3(0,0,i*.07)));
+  // Landschaftszonen
+  for(let i=0;i<9;i++){
+    const a=i*Math.PI*2/9,r=210;
+    mapCtx.beginPath();mapCtx.arc(Math.cos(a)*r,Math.sin(a)*r,75,0,Math.PI*2);
+    mapCtx.fillStyle=i%2?'#405a37':'#3b553b';mapCtx.fill();
   }
-  enemies.push(enemy);
+  for(const p of mapLandmarks){
+    mapCtx.beginPath();
+    if(p.type==='tree'){
+      mapCtx.fillStyle='#1e6a3c';mapCtx.arc(p.x,p.z,2.1,0,Math.PI*2);mapCtx.fill();
+    }else if(p.type==='rock'){
+      mapCtx.fillStyle='#9a9b89';mapCtx.arc(p.x,p.z,2.2,0,Math.PI*2);mapCtx.fill();
+    }else if(p.type==='ruin'){
+      mapCtx.fillStyle='#c3b99a';mapCtx.fillRect(p.x-5,p.z-5,10,10);
+    }else{
+      mapCtx.fillStyle='#d36b52';mapCtx.arc(p.x,p.z,2,0,Math.PI*2);mapCtx.fill();
+    }
+  }
+  for(const p of pellets){
+    if(!p.active)continue;
+    mapCtx.beginPath();mapCtx.fillStyle='#ffe44b';
+    mapCtx.arc(p.x,p.z,3.2,0,Math.PI*2);mapCtx.fill();
+  }
+  // Startpunkt
+  mapCtx.beginPath();mapCtx.strokeStyle='#fff';mapCtx.lineWidth=2/scale;
+  mapCtx.arc(0,0,SPAWN_SAFE_RADIUS,0,Math.PI*2);mapCtx.stroke();
+  mapCtx.fillStyle='#ffffff';mapCtx.font=`${12/scale}px Arial`;
+  mapCtx.fillText('START',5,-7);
+
+  // Spielerposition
+  mapCtx.beginPath();mapCtx.fillStyle='#ffe66b';
+  mapCtx.arc(player.position.x,player.position.z,5,0,Math.PI*2);mapCtx.fill();
+  mapCtx.strokeStyle='#fff';mapCtx.lineWidth=2/scale;
+  mapCtx.stroke();
+  mapCtx.restore();
+
+  mapCtx.fillStyle='#e9eee7';mapCtx.font='14px Arial';
+  mapCtx.fillText('Gelb: Du und Heil-Pellets   Grün: Wald   Hell: Felsen und Ruinen',22,h-58);
 }
+mapCanvas.addEventListener('mousedown',e=>{
+  mapDragging=true;mapLastX=e.clientX;mapLastY=e.clientY;
+});
+window.addEventListener('mouseup',()=>mapDragging=false);
+window.addEventListener('mousemove',e=>{
+  if(mapDragging&&mapOpen){
+    mapOffsetX+=e.clientX-mapLastX;mapOffsetY+=e.clientY-mapLastY;
+    mapLastX=e.clientX;mapLastY=e.clientY;drawMap();
+  }
+});
+mapCanvas.addEventListener('wheel',e=>{
+  e.preventDefault();mapZoom=THREE.MathUtils.clamp(mapZoom*(e.deltaY>0?.9:1.1),.5,4);drawMap();
+},{passive:false});
+resizeMap();
 
-for(let i=0;i<ENEMY_COUNT;i++)createEnemy();
-
-function removeEnemy(enemy){
-  scene.remove(enemy.model.root);
-  for(const s of enemy.model.segments)scene.remove(s);
-  enemy.alive=false;
-}
-
-function replaceDeadEnemies(){
-  let alive=enemies.filter(e=>e.alive).length;
-  while(alive<ENEMY_COUNT){
-    createEnemy();
-    alive++;
+function updateWormSegments(w,dt,isPlayer=false){
+  const pos=isPlayer?player.position:w.group.position;
+  const yaw=isPlayer?playerYaw:w.yaw;
+  w.trail??=[];
+  w.trail.unshift({x:pos.x,z:pos.z,yaw});
+  if(w.trail.length>45)w.trail.pop();
+  const segs=isPlayer?playerSegments:w.segs;
+  for(let i=0;i<segs.length;i++){
+    const sample=w.trail[Math.min(w.trail.length-1,(i+1)*3+2)];
+    if(!sample)continue;
+    const target=new THREE.Vector3(sample.x,.72,sample.z);
+    segs[i].position.lerp(target,Math.min(1,dt*13));
+    segs[i].rotation.y=sample.yaw;
   }
 }
 
-function enemyHit(enemy,damage=1){
-  if(!enemy.alive||enemy.hitCooldown>0)return;
-  enemy.health-=damage;
-  enemy.hitCooldown=.35;
-  enemy.position.add(new THREE.Vector3(
-    Math.sin(enemy.yaw),0,-Math.cos(enemy.yaw)
-  ).multiplyScalar(1.2));
+function updatePlayer(dt){
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  invulnerable=Math.max(0,invulnerable-dt);
+  dodgeTime=Math.max(0,dodgeTime-dt);
 
-  if(enemy.health<=0)removeEnemy(enemy);
+  const forward=(keys['w']||keys['arrowup'])?1:0;
+  const reverse=(keys['s']||keys['arrowdown'])?1:0;
+  const steering=(keys['a']||keys['arrowleft']?1:0)-
+                 (keys['d']||keys['arrowright']?1:0);
+
+  const steeringPower=(forward||reverse)?1:.65;
+  playerYaw+=steering*2.25*steeringPower*dt;
+
+  const sprintPressed=keys['shift'];
+  if(sprintPressed&&sprintEnergy>0&&!sprinting){
+    sprinting=true;
+    sprintTime=sprintEnergy*5;
+  }
+  let speed=6.2;
+  if(sprinting){
+    speed*=3;
+    sprintTime-=dt;
+    sprintEnergy=Math.max(0,sprintTime/5);
+    if(sprintTime<=0){sprinting=false;sprintEnergy=0;}
+  }else{
+    sprintEnergy=Math.min(1,sprintEnergy+dt/5);
+  }
+
+  let move=0;
+  if(forward)move=1;
+  if(reverse)move=-.48;
+  if(playerDash){
+    moveWithCollision(player,playerDash.dir.x*23*dt,playerDash.dir.z*23*dt,.8);
+    playerDash.time-=dt;
+    if(playerDash.time<=0)playerDash=null;
+  }else if(dodgeTime>0){
+    const right=new THREE.Vector3(Math.cos(playerYaw),0,Math.sin(playerYaw));
+    moveWithCollision(player,right.x*17*dt,right.z*17*dt,.8);
+  }else if(move!==0){
+    const dx=Math.sin(playerYaw)*speed*move*dt;
+    const dz=-Math.cos(playerYaw)*speed*move*dt;
+    moveWithCollision(player,dx,dz,.8);
+  }
+
+  player.rotation.y=playerYaw;
+  player.position.y=Math.sin(performance.now()*.006)*.07;
+  updateWormSegments({trail},dt,true);
+  document.getElementById('energy').style.width=(sprintEnergy*100)+'%';
+  document.getElementById('hearts').textContent=Array.from({length:5},(_,i)=>i<hearts?'♥':'♡').join(' ');
 }
 
 function damagePlayer(){
   if(invulnerable>0||gameEnded)return;
-  hearts=Math.max(0,hearts-1);
-  invulnerable=1.2;
-  hurtFlash=.25;
-  updateHearts();
+  hearts--;
+  invulnerable=1.3;
   if(hearts<=0){
     gameEnded=true;
-    document.getElementById('gameOver').style.display='flex';
+    document.getElementById('gameover').style.display='flex';
   }
 }
 
-function updateEnemies(delta){
-  const playerXZ=new THREE.Vector3(playerPosition.x,0,playerPosition.z);
+function updateEnemies(dt){
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    const dx=player.position.x-e.group.position.x;
+    const dz=player.position.z-e.group.position.z;
+    const dist=Math.hypot(dx,dz);
+    e.attackWait-=dt;
 
-  for(const enemy of enemies){
-    if(!enemy.alive)continue;
-    if(enemy.hitCooldown>0)enemy.hitCooldown-=delta;
-
-    const toPlayer=new THREE.Vector3(
-      playerPosition.x-enemy.position.x,0,
-      playerPosition.z-enemy.position.z
-    );
-    const distance=toPlayer.length();
-
-    enemy.stateTimer-=delta;
-    enemy.dashTimer-=delta;
-
-    if(distance<19){
-      enemy.state='chase';
-      if(distance>1)toPlayer.normalize();
-      const desiredYaw=Math.atan2(toPlayer.x,-toPlayer.z);
-      let diff=desiredYaw-enemy.yaw;
-      while(diff>Math.PI)diff-=Math.PI*2;
-      while(diff<-Math.PI)diff+=Math.PI*2;
-      enemy.yaw+=diff*Math.min(1,delta*3);
-
-      if(distance<12&&enemy.dashTimer<=0&&!enemy.dash){
-        enemy.dash={time:0,direction:toPlayer.clone()};
-        enemy.dashTimer=3+Math.random()*3;
-      }
+    if(e.dash){
+      moveWithCollision(e.group,e.dash.x*13*dt,e.dash.z*13*dt,.95);
+      e.dash.time-=dt;
+      if(e.dash.time<=0)e.dash=null;
     }else{
-      if(enemy.stateTimer<=0){
-        enemy.state='wander';
-        enemy.stateTimer=2+Math.random()*4;
-        enemy.yaw+=(Math.random()-.5)*2;
-      }
-    }
+      const targetYaw=Math.atan2(dx,-dz);
+      let diff=((targetYaw-e.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+      e.yaw+=THREE.MathUtils.clamp(diff,-2.2*dt,2.2*dt);
+      e.group.rotation.y=e.yaw;
 
-    const forward=new THREE.Vector3(
-      Math.sin(enemy.yaw),0,-Math.cos(enemy.yaw)
-    );
-
-    let speed=enemy.state==='chase'?1.05:.38;
-
-    if(enemy.dash){
-      enemy.dash.time+=delta;
-      if(enemy.dash.time<.22){
-        enemy.curl=Math.sin(enemy.dash.time/.22*Math.PI/2);
-      }else{
-        enemy.curl=Math.max(0,1-(enemy.dash.time-.22)/.42);
-        enemy.position.addScaledVector(enemy.dash.direction,8*delta);
-      }
-      if(enemy.dash.time>.64){
-        enemy.dash=null;
-        enemy.curl=0;
-      }
-    }else{
-      enemy.position.addScaledVector(forward,speed*delta);
-    }
-
-    const d=Math.hypot(enemy.position.x,enemy.position.z);
-    if(d>WORLD_RADIUS-3){
-      enemy.position.x*= (WORLD_RADIUS-3)/d;
-      enemy.position.z*= (WORLD_RADIUS-3)/d;
-      enemy.yaw+=Math.PI;
-    }
-
-    enemy.position.y=heightAt(enemy.position.x,enemy.position.z)+.38;
-    enemy.model.root.position.copy(enemy.position);
-    enemy.model.root.rotation.y=enemy.yaw;
-    enemy.model.head.scale.set(1+enemy.curl*.25,1-enemy.curl*.25,1+enemy.curl*.3);
-
-    if(enemy.trail[0].distanceTo(enemy.position)>.07){
-      enemy.trail.unshift(enemy.position.clone());
-      if(enemy.trail.length>100)enemy.trail.pop();
-    }
-
-    for(let i=0;i<enemy.model.segments.length;i++){
-      const idx=Math.min((i+1)*4,enemy.trail.length-1);
-      const p=enemy.trail[idx];
-      const target=new THREE.Vector3(p.x,heightAt(p.x,p.z)+.31,p.z);
-      enemy.model.segments[i].position.lerp(target,1-Math.exp(-12*delta));
-    }
-
-    // Kontakt mit dem Spieler
-    if(distance<.85&&invulnerable<=0){
-      damagePlayer();
-    }
-
-    // Dash der Feinde kann dich treffen
-    if(enemy.dash&&distance<1.25&&invulnerable<=0){
-      damagePlayer();
-    }
-
-    // Spieler-Dash trifft Feinde
-    if(playerDash&&distance<1.5){
-      enemyHit(enemy,1);
-    }
-  }
-
-  replaceDeadEnemies();
-}
-
-// =====================================================
-// HEIL-KÜGELCHEN
-// =====================================================
-
-const pellets=[];
-const pelletGeo=new THREE.SphereGeometry(.2,12,10);
-const pelletMat=new THREE.MeshStandardMaterial({
-  color:0xffdf38,emissive:0xb58c0a,emissiveIntensity:1.5
-});
-
-function spawnPellet(){
-  const p=randomWorldPoint(6,54);
-  const mesh=new THREE.Mesh(pelletGeo,pelletMat);
-  mesh.position.set(p.x,heightAt(p.x,p.z)+.45,p.z);
-  mesh.castShadow=true;
-  scene.add(mesh);
-  pellets.push({mesh,x:p.x,z:p.z,phase:Math.random()*6});
-}
-
-for(let i=0;i<15;i++)spawnPellet();
-
-function updatePellets(delta,time){
-  for(let i=pellets.length-1;i>=0;i--){
-    const p=pellets[i];
-    p.mesh.position.y=heightAt(p.x,p.z)+.45+Math.sin(time*3+p.phase)*.12;
-    p.mesh.rotation.y+=delta*1.5;
-
-    const d=Math.hypot(playerPosition.x-p.x,playerPosition.z-p.z);
-    if(d<.8){
-      if(hearts<5){
-        hearts++;
-        updateHearts();
-      }
-      scene.remove(p.mesh);
-      pellets.splice(i,1);
-      setTimeout(()=>{if(!gameEnded)spawnPellet()},7000);
-    }
-  }
-}
-
-function updateHearts(){
-  document.getElementById('hearts').textContent=
-    '❤️'.repeat(hearts)+'🖤'.repeat(5-hearts);
-}
-
-// =====================================================
-// PINZETTEN
-// =====================================================
-
-const tweezers=[];
-let nextTweezer=1.5;
-
-function spawnTweezer(){
-  const a=Math.random()*Math.PI*2;
-  const r=6+Math.random()*15;
-  const x=playerPosition.x+Math.cos(a)*r;
-  const z=playerPosition.z+Math.sin(a)*r;
-  if(Math.hypot(x,z)>WORLD_RADIUS-3)return;
-
-  const group=new THREE.Group();
-  const metal=new THREE.MeshStandardMaterial({
-    color:0x9ca9a7,metalness:.85,roughness:.2
-  });
-
-  for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(.35,7,.6),metal);
-    arm.position.set(side*.65,0,0);
-    arm.castShadow=true;
-    group.add(arm);
-  }
-  group.position.set(x,8,z);
-  scene.add(group);
-
-  const shadow=new THREE.Mesh(
-    new THREE.CircleGeometry(1.8,32),
-    new THREE.MeshBasicMaterial({
-      color:0x080a08,transparent:true,opacity:.55,depthWrite:false
-    })
-  );
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(x,heightAt(x,z)+.08,z);
-  scene.add(shadow);
-
-  tweezers.push({group,shadow,x,z,time:0,phase:'warning'});
-}
-
-function updateTweezers(delta){
-  nextTweezer-=delta;
-  if(nextTweezer<=0){
-    spawnTweezer();
-    nextTweezer=2.8+Math.random()*2.5;
-  }
-
-  for(let i=tweezers.length-1;i>=0;i--){
-    const t=tweezers[i];
-    t.time+=delta;
-
-    if(t.phase==='warning'){
-      t.shadow.material.opacity=.4+Math.sin(t.time*12)*.17;
-      if(t.time>1.1){t.phase='down';t.time=0}
-    }else if(t.phase==='down'){
-      t.group.position.y=8-7*Math.min(t.time/.55,1);
-      if(t.time>.55){
-        if(Math.hypot(playerPosition.x-t.x,playerPosition.z-t.z)<1.8){
-          damagePlayer();
+      if(dist<48&&dist>2.2){
+        if(dist<13&&e.attackWait<=0){
+          e.dash={x:Math.sin(e.yaw),z:-Math.cos(e.yaw),time:.45};
+          e.attackWait=3+Math.random()*2;
+        }else{
+          moveWithCollision(e.group,Math.sin(e.yaw)*e.speed*dt, -Math.cos(e.yaw)*e.speed*dt,.95);
         }
-        t.phase='up';t.time=0;
+      }else if(Math.random()<.006){
+        e.yaw+=(Math.random()-.5)*2;
       }
-    }else{
-      t.group.position.y=1+7*Math.min(t.time/.7,1);
-      if(t.time>.7){
-        scene.remove(t.group);scene.remove(t.shadow);
-        tweezers.splice(i,1);
+    }
+
+    if(dist<2.1)damagePlayer();
+
+    // Treffer durch Spieler-Dash
+    if(playerDash&&playerDash.time>.12&&!playerDash.hit.has(e)){
+      const px=player.position.x-e.group.position.x;
+      const pz=player.position.z-e.group.position.z;
+      if(Math.hypot(px,pz)<3.2){
+        playerDash.hit.add(e);
+        scene.remove(e.group);
+        enemies.splice(i,1);
+        spawnEnemy();
+        continue;
       }
+    }
+    updateWormSegments(e,dt,false);
+  }
+}
+
+function updatePellets(dt){
+  for(const p of pellets){
+    if(!p.active){
+      p.respawn-=dt;
+      if(p.respawn<=0){
+        const q=randomWorldPoint(15,465);
+        p.x=q.x;p.z=q.z;p.mesh.position.set(q.x,.7,q.z);
+        p.active=true;p.mesh.visible=true;
+      }
+      continue;
+    }
+    p.mesh.rotation.y+=dt*1.7;
+    p.mesh.position.y=.7+Math.sin(performance.now()*.003+p.x)*.15;
+    if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<1.8){
+      if(hearts<5)hearts++;
+      p.active=false;p.mesh.visible=false;p.respawn=15+Math.random()*20;
     }
   }
 }
 
-// =====================================================
-// KAMERA – FREI MIT MAUS, DANACH AUTOMATISCH ZURÜCK
-// =====================================================
-
-let cameraYaw=0;
-let cameraPitch=.28;
-let cameraDistance=8;
-let lastMouseMove=0;
-let cameraManual=false;
-let pointerLocked=false;
-
-function updateCamera(delta,time){
-  const idle=time-lastMouseMove;
-  const autoBack=idle>2;
-
-  if(autoBack){
-    cameraManual=false;
-    let diff=playerYaw-cameraYaw;
-    while(diff>Math.PI)diff-=Math.PI*2;
-    while(diff<-Math.PI)diff+=Math.PI*2;
-    cameraYaw+=diff*(1-Math.exp(-2.8*delta));
-    cameraPitch+=(.28-cameraPitch)*(1-Math.exp(-2*delta));
+function updateTweezers(dt){
+  tweezerTimer-=dt;
+  if(tweezerState==='idle'&&tweezerTimer<=0){
+    const a=Math.random()*Math.PI*2,r=12+Math.random()*35;
+    tweezerX=player.position.x+Math.cos(a)*r;
+    tweezerZ=player.position.z+Math.sin(a)*r;
+    tweezerX=THREE.MathUtils.clamp(tweezerX,-WORLD_RADIUS+10,WORLD_RADIUS-10);
+    tweezerZ=THREE.MathUtils.clamp(tweezerZ,-WORLD_RADIUS+10,WORLD_RADIUS-10);
+    warning.position.set(tweezerX,.1,tweezerZ);
+    warning.visible=true;
+    tweezerGroup.position.set(tweezerX,25,tweezerZ);
+    tweezerState='warning';tweezerStateTime=1.5;
   }
+  if(tweezerState==='warning'){
+    tweezerStateTime-=dt;
+    if(tweezerStateTime<=0){tweezerState='down';tweezerStateTime=.35;}
+  }else if(tweezerState==='down'){
+    tweezerGroup.position.y=THREE.MathUtils.lerp(tweezerGroup.position.y,3,dt*18);
+    tweezerStateTime-=dt;
+    if(Math.hypot(player.position.x-tweezerX,player.position.z-tweezerZ)<5.5)damagePlayer();
+    if(tweezerStateTime<=0){tweezerState='up';tweezerStateTime=.7;}
+  }else if(tweezerState==='up'){
+    tweezerGroup.position.y=THREE.MathUtils.lerp(tweezerGroup.position.y,25,dt*5);
+    tweezerStateTime-=dt;
+    if(tweezerStateTime<=0){
+      warning.visible=false;tweezerState='idle';tweezerTimer=2.8+Math.random()*2.5;
+    }
+  }
+}
 
+function updateCamera(dt){
+  if(performance.now()-lastMouseMove>2000){
+    let diff=((playerYaw-cameraYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+    cameraYaw+=diff*Math.min(1,dt*2.2);
+  }
+  const target=new THREE.Vector3(player.position.x,0,player.position.z);
   const horizontal=Math.cos(cameraPitch)*cameraDistance;
   const desired=new THREE.Vector3(
-    playerPosition.x-Math.sin(cameraYaw)*horizontal,
-    playerPosition.y+Math.sin(cameraPitch)*cameraDistance+1.5,
-    playerPosition.z+Math.cos(cameraYaw)*horizontal
+    target.x-Math.sin(cameraYaw)*horizontal,
+    target.y+Math.sin(cameraPitch)*cameraDistance+4,
+    target.z+Math.cos(cameraYaw)*horizontal
   );
-
-  camera.position.lerp(desired,1-Math.exp(-7*delta));
-  const look=new THREE.Vector3(
-    playerPosition.x,playerPosition.y+1.0,playerPosition.z
-  );
-  camera.lookAt(look);
+  camera.position.lerp(desired,Math.min(1,dt*4));
+  camera.lookAt(target.x,1,target.z);
 }
-
-renderer.domElement.addEventListener('click',()=>{
-  if(gameStarted&&!mapVisible&&!pointerLocked){
-    renderer.domElement.requestPointerLock?.();
-  }
-});
-
-document.addEventListener('pointerlockchange',()=>{
-  pointerLocked=document.pointerLockElement===renderer.domElement;
-});
-
-document.addEventListener('mousemove',e=>{
-  if(!pointerLocked||!gameStarted||mapVisible)return;
-  cameraYaw-=e.movementX*.003;
-  cameraPitch=Math.max(-.15,Math.min(.85,cameraPitch+e.movementY*.002));
-  lastMouseMove=clock.elapsedTime;
-  cameraManual=true;
-});
-
-renderer.domElement.addEventListener('wheel',e=>{
-  cameraDistance=Math.max(4,Math.min(16,cameraDistance+e.deltaY*.008));
-});
-
-renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-
-renderer.domElement.addEventListener('mousedown',e=>{
-  if(e.button===0)startPlayerDash();
-  if(e.button===2)startDodge();
-});
-
-// =====================================================
-// KARTE – GANZER BILDSCHIRM, OHNE FEINDE
-// =====================================================
-
-const mapCanvas=document.getElementById('mapCanvas');
-const mapCtx=mapCanvas.getContext('2d');
-
-function resizeMap(){
-  mapCanvas.width=innerWidth*devicePixelRatio;
-  mapCanvas.height=innerHeight*devicePixelRatio;
-}
-resizeMap();
-
-function drawMap(){
-  if(!mapVisible)return;
-
-  const w=mapCanvas.width,h=mapCanvas.height;
-  const ctx=mapCtx;
-  ctx.clearRect(0,0,w,h);
-  ctx.fillStyle='#1b3023';
-  ctx.fillRect(0,0,w,h);
-
-  const scale=Math.min(w,h)/(WORLD_RADIUS*2+8);
-  const cx=w/2,cy=h/2;
-  const mx=x=>cx+x*scale;
-  const my=z=>cy+z*scale;
-
-  // Landschaftsflächen
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx,cy,WORLD_RADIUS*scale,0,Math.PI*2);
-  ctx.clip();
-
-  ctx.fillStyle='#4c7045';
-  ctx.fillRect(0,0,w,h);
-
-  // Regionen und Hügel
-  for(let i=0;i<20;i++){
-    const a=i*2.399;
-    const r=5+(i%5)*8;
-    ctx.fillStyle=i%2?'#55794a':'#607e4d';
-    ctx.beginPath();
-    ctx.arc(mx(Math.cos(a)*r),my(Math.sin(a)*r),scale*(5+(i%4)*3),0,Math.PI*2);
-    ctx.fill();
-  }
-
-  // Bäume, Steine, Pilze – keine Feinde!
-  for(const obj of worldObjects){
-    ctx.fillStyle=obj.type==='tree'?'#244d2d':
-      obj.type==='mushroom'?'#d76c50':'#aaa58c';
-    const size=obj.type==='tree'?4:3;
-    ctx.beginPath();
-    ctx.arc(mx(obj.x),my(obj.z),size*devicePixelRatio,0,Math.PI*2);
-    ctx.fill();
-  }
-
-  // Heil-Kügelchen
-  for(const p of pellets){
-    ctx.fillStyle='#ffe14c';
-    ctx.beginPath();
-    ctx.arc(mx(p.x),my(p.z),6*devicePixelRatio,0,Math.PI*2);
-    ctx.fill();
-  }
-
-  ctx.restore();
-
-  // Schalenrand
-  ctx.strokeStyle='#c3cbb5';
-  ctx.lineWidth=5*devicePixelRatio;
-  ctx.beginPath();
-  ctx.arc(cx,cy,WORLD_RADIUS*scale,0,Math.PI*2);
-  ctx.stroke();
-
-  // Spielerposition und Blickrichtung
-  ctx.save();
-  ctx.translate(mx(playerPosition.x),my(playerPosition.z));
-  ctx.rotate(playerYaw);
-  ctx.fillStyle='#ffe37a';
-  ctx.beginPath();
-  ctx.arc(0,0,10*devicePixelRatio,0,Math.PI*2);
-  ctx.fill();
-  ctx.strokeStyle='#fff5bc';
-  ctx.lineWidth=3*devicePixelRatio;
-  ctx.beginPath();
-  ctx.moveTo(0,0);
-  ctx.lineTo(0,-24*devicePixelRatio);
-  ctx.stroke();
-  ctx.restore();
-}
-
-// =====================================================
-// EINGABEN
-// =====================================================
-
-window.addEventListener('keydown',e=>{
-  keys[e.key.toLowerCase()]=true;
-
-  if(e.key.toLowerCase()==='e'&&!e.repeat){
-    mapVisible=!mapVisible;
-    document.getElementById('mapScreen').style.display=mapVisible?'block':'none';
-    if(mapVisible&&document.pointerLockElement)document.exitPointerLock();
-  }
-});
-window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-
-document.getElementById('mapClose').addEventListener('click',()=>{
-  mapVisible=false;
-  document.getElementById('mapScreen').style.display='none';
-});
-
-document.getElementById('startButton').addEventListener('click',()=>{
-  document.getElementById('start').style.display='none';
-  gameStarted=true;
-  lastMouseMove=clock.elapsedTime;
-  renderer.domElement.requestPointerLock?.();
-});
-
-function resetGame(){
-  location.reload();
-}
-document.getElementById('restartButton').addEventListener('click',resetGame);
-
-// =====================================================
-// SPIELSCHLEIFE
-// =====================================================
 
 function animate(){
   requestAnimationFrame(animate);
-  const delta=Math.min(clock.getDelta(),.04);
-  const time=clock.elapsedTime;
-
-  if(gameStarted&&!gameEnded){
-    updatePlayer(delta);
-    updateEnemies(delta);
-    updatePellets(delta,time);
-    updateTweezers(delta);
-    updateCamera(delta,time);
-    drawMap();
-
-    document.getElementById('status').textContent=
-      sprinting?'SPRINT!':
-      playerDash?'DASHATTACKE!':
-      '100 Feinde in der Petrischale';
+  const dt=Math.min(clock.getDelta(),.04);
+  if(started&&!gameEnded&&!mapOpen){
+    updatePlayer(dt);
+    updateEnemies(dt);
+    updatePellets(dt);
+    updateTweezers(dt);
+    updateCamera(dt);
   }
-
   renderer.render(scene,camera);
+  if(mapOpen&&Math.random()<.08)drawMap();
 }
 animate();
-
-// =====================================================
-// FENSTERGRÖSSE
-// =====================================================
 
 window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
