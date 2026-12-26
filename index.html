@@ -26,38 +26,49 @@ button{border:0;border-radius:8px;background:#e1d278;padding:14px 32px;font-size
 </style>
 </head>
 <body>
+
 <div id="hud">
-  <div id="hearts">♥ ♥ ♥ ♥ ♥</div>
-  <div style="font-size:12px;margin-top:7px">SPRINT</div>
-  <div id="energyOuter"><div id="energy"></div></div>
+ <div id="hearts">♥ ♥ ♥ ♥ ♥</div>
+ <div style="font-size:12px;margin-top:7px">SPRINT</div>
+ <div id="energyOuter"><div id="energy"></div></div>
 </div>
-<div id="hint">W vorwärts · S rückwärts · A rechts · D links · Linksklick Angriff · Rechtsklick Rolle · E Karte · Shift Sprint</div>
+
+<div id="hint">
+ W vorwärts · S rückwärts · A rechts · D links · Linksklick Angriff · Rechtsklick Rolle · E Karte · Shift Sprint
+</div>
 
 <div id="start" class="overlay">
-  <h1>WORM ESCAPE</h1>
-  <p>Ein kleiner Wurm. Eine riesige Welt. Ein gefährliches Labor.</p>
-  <button id="startButton">SPIEL STARTEN</button>
+ <h1>WORM ESCAPE</h1>
+ <p>Ein kleiner Wurm. Eine riesige Welt. Ein gefährliches Labor.</p>
+ <button id="startButton">SPIEL STARTEN</button>
 </div>
+
 <div id="gameover" class="overlay">
-  <h1>GAME OVER</h1>
-  <p>Dein Abenteuer ist vorbei.</p>
-  <button onclick="location.reload()">NOCHMAL SPIELEN</button>
+ <h1>GAME OVER</h1>
+ <p>Dein Abenteuer ist vorbei.</p>
+ <button onclick="location.reload()">NOCHMAL SPIELEN</button>
 </div>
+
 <div id="mapPanel">
-  <div id="mapTitle">WELTKARTE</div>
-  <button id="closeMap">SCHLIESSEN (E)</button>
-  <canvas id="mapCanvas"></canvas>
-  <div id="mapHelp">Ziehen: Karte verschieben · Mausrad: zoomen · E: zurück</div>
+ <div id="mapTitle">WELTKARTE</div>
+ <button id="closeMap">SCHLIESSEN (E)</button>
+ <canvas id="mapCanvas"></canvas>
+ <div id="mapHelp">Ziehen: Karte verschieben · Mausrad: zoomen · E: zurück</div>
 </div>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+// --------------------------------------------------
+// GRUNDLAGEN
+// --------------------------------------------------
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x17231b);
 scene.fog=new THREE.FogExp2(0x17231b,.00135);
 
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,1500);
+
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -68,362 +79,1135 @@ renderer.toneMappingExposure=1.1;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xc5ddc8,0x293323,2));
+
 const sun=new THREE.DirectionalLight(0xffe8c6,2.1);
 sun.position.set(-100,160,90);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-180;sun.shadow.camera.right=180;
-sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;
+sun.shadow.camera.left=-180;
+sun.shadow.camera.right=180;
+sun.shadow.camera.top=180;
+sun.shadow.camera.bottom=-180;
 scene.add(sun);
 
 const WORLD=500;
 const ENEMY_COUNT=50;
 const SAFE_RADIUS=10;
 const clock=new THREE.Clock();
+
 const keys={};
 const obstacles=[];
 const landmarks=[];
 const enemies=[];
 const pellets=[];
-let started=false,gameOver=false,mapOpen=false;
-let hearts=5,sprintEnergy=1,sprinting=false,sprintTime=0;
-let playerYaw=0,attackCooldown=0,dodgeTime=0,invulnerable=0;
+const buildings=[];
+const buildingWalls=[];
+
+let started=false;
+let gameOver=false;
+let mapOpen=false;
+
+let hearts=5;
+let sprintEnergy=1;
+let attackCooldown=0;
+let dodgeTime=0;
+let invulnerable=0;
 let playerDash=null;
-let cameraYaw=0,cameraPitch=.62,cameraDistance=19;
+
+let cameraYaw=0;
+let cameraPitch=.62;
+let cameraDistance=19;
 let lastMouseMove=performance.now();
-let mouseDown=false,mouseDragged=false,mouseStartX=0,mouseStartY=0;
-let mapZoom=1,mapX=0,mapY=0,mapDragging=false,mapLastX=0,mapLastY=0;
+
+let mouseDown=false;
+let mouseDragged=false;
+let mouseStartX=0;
+let mouseStartY=0;
+
+let mapZoom=1;
+let mapX=0;
+let mapY=0;
+let mapDragging=false;
+let mapLastX=0;
+let mapLastY=0;
 
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+
 const groundMat=mat(0x40543a);
 const groundGeo=new THREE.CircleGeometry(WORLD,180);
 groundGeo.rotateX(-Math.PI/2);
-const ground=new THREE.Mesh(groundGeo,groundMat);
-ground.position.y=-.4;ground.receiveShadow=true;scene.add(ground);
 
-// Rand der Petrischale
+const ground=new THREE.Mesh(groundGeo,groundMat);
+ground.position.y=-.4;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// --------------------------------------------------
+// PETRISCHALENRAND
+// --------------------------------------------------
+
 const wall=new THREE.Mesh(
  new THREE.CylinderGeometry(WORLD+2,WORLD+2,5,160,1,true),
- new THREE.MeshStandardMaterial({color:0x314b43,metalness:.35,roughness:.3,side:THREE.DoubleSide})
+ new THREE.MeshStandardMaterial({
+  color:0x314b43,
+  metalness:.35,
+  roughness:.3,
+  side:THREE.DoubleSide
+ })
 );
-wall.position.y=-2.8;scene.add(wall);
-const rim=new THREE.Mesh(new THREE.TorusGeometry(WORLD,2.2,12,180),mat(0x91aaa0,.25));
-rim.rotation.x=Math.PI/2;rim.position.y=.5;scene.add(rim);
+wall.position.y=-2.8;
+scene.add(wall);
 
-// Sanfte Hügel – gleiche Farbe wie der Boden, ohne Kugel-Optik
-const hillGeo=new THREE.SphereGeometry(1,24,12);
-for(let i=0;i<28;i++){
- const a=Math.random()*Math.PI*2,r=35+Math.random()*420;
- const hill=new THREE.Mesh(hillGeo,groundMat);
- hill.position.set(Math.cos(a)*r,-.35,Math.sin(a)*r);
- hill.scale.set(12+Math.random()*22,.8+Math.random()*1.5,12+Math.random()*22);
- hill.receiveShadow=true;hill.castShadow=false;scene.add(hill);
+const rim=new THREE.Mesh(
+ new THREE.TorusGeometry(WORLD,2.2,12,180),
+ mat(0x91aaa0,.25)
+);
+rim.rotation.x=Math.PI/2;
+rim.position.y=.5;
+scene.add(rim);
+
+// --------------------------------------------------
+// DREI TÜRME UND IHRE RÄUME
+// --------------------------------------------------
+
+// Die Türme liegen auf einem Kreis und sind um 120 Grad versetzt.
+// Jeder Turm hat einen 5x5m Eingangsbereich.
+// Dahinter befindet sich ein Raum mit 20x10m.
+
+const towerPositions=[];
+
+for(let i=0;i<3;i++){
+ const angle=i*Math.PI*2/3;
+ towerPositions.push({
+  x:Math.cos(angle)*420,
+  z:Math.sin(angle)*420,
+  angle
+ });
 }
 
-// Bäume: viele Stämme und instanzierte Blätter für bessere FPS
-const trunkMat=mat(0x493528),leafMat=mat(0x527943);
+const stoneMat=mat(0x77766b);
+const darkStoneMat=mat(0x45483e);
+const floorMat=mat(0x777967);
+const roofMat=mat(0x55594c);
+const doorMat=mat(0x39291d);
+const towerLight=mat(0xd9c98a);
+
+function addWall(x1,z1,x2,z2,height=4,material=stoneMat){
+ const dx=x2-x1;
+ const dz=z2-z1;
+ const length=Math.hypot(dx,dz);
+
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(length,height,.65),
+  material
+ );
+
+ mesh.position.set((x1+x2)/2,height/2,(z1+z2)/2);
+ mesh.rotation.y=-Math.atan2(dz,dx);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+
+ // Wand als Kollisionslinie speichern
+ buildingWalls.push({
+  x1,z1,x2,z2,r:.65
+ });
+}
+
+function addTower(index,pos){
+ const group=new THREE.Group();
+ const angle=pos.angle;
+
+ // Lokale Koordinaten:
+ // Raum: 20 breit und 10 tief.
+ // Eingangsturm: 5 breit und 5 tief.
+ // Die Tür zeigt nach aussen.
+
+ // Raum-Boden
+ const roomFloor=new THREE.Mesh(
+  new THREE.BoxGeometry(20,.35,10),
+  floorMat
+ );
+ roomFloor.position.set(0,-.2,0);
+ roomFloor.receiveShadow=true;
+ group.add(roomFloor);
+
+ // Eingangsbereich-Boden
+ const towerFloor=new THREE.Mesh(
+  new THREE.BoxGeometry(5,.35,5),
+  floorMat
+ );
+ towerFloor.position.set(0,-.2,7.5);
+ towerFloor.receiveShadow=true;
+ group.add(towerFloor);
+
+ // Raumwände: Hintere Wand und Seitenwände
+ function localWall(x1,z1,x2,z2,h=4,m=stoneMat){
+  const dx=x2-x1;
+  const dz=z2-z1;
+  const length=Math.hypot(dx,dz);
+
+  const mesh=new THREE.Mesh(
+   new THREE.BoxGeometry(length,h,.65),
+   m
+  );
+
+  mesh.position.set((x1+x2)/2,h/2,(z1+z2)/2);
+  mesh.rotation.y=-Math.atan2(dz,dx);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  group.add(mesh);
+
+  const wx1=pos.x+x1*Math.cos(angle)+z1*Math.sin(angle);
+  const wz1=pos.z-x1*Math.sin(angle)+z1*Math.cos(angle);
+  const wx2=pos.x+x2*Math.cos(angle)+z2*Math.sin(angle);
+  const wz2=pos.z-x2*Math.sin(angle)+z2*Math.cos(angle);
+
+  buildingWalls.push({x1:wx1,z1:wz1,x2:wx2,z2:wz2,r:.55});
+ }
+
+ // Raum hinten und seitlich
+ localWall(-10,-5,10,-5);
+ localWall(-10,-5,-10,5);
+ localWall(10,-5,10,5);
+
+ // Vorderwand mit einer Türöffnung in der Mitte
+ localWall(-10,5,-1.3,5);
+ localWall(1.3,5,10,5);
+
+ // Turmseiten
+ localWall(-2.5,5,-2.5,10,9,darkStoneMat);
+ localWall(2.5,5,2.5,10,9,darkStoneMat);
+
+ // Turm-Aussenwand mit Türöffnung
+ localWall(-2.5,10,-1.2,10,9,darkStoneMat);
+ localWall(1.2,10,2.5,10,9,darkStoneMat);
+
+ // Turm und Raum optisch verbinden
+ localWall(-2.5,5,-1.3,5,9,darkStoneMat);
+ localWall(1.3,5,2.5,5,9,darkStoneMat);
+
+ // Turmspitze / Dach
+ const roof=new THREE.Mesh(
+  new THREE.ConeGeometry(4.1,3.5,4),
+  roofMat
+ );
+ roof.position.set(0,10.5,7.5);
+ roof.rotation.y=Math.PI/4;
+ roof.castShadow=true;
+ group.add(roof);
+
+ // Kleine Steine als dekorative Türrahmen
+ for(const side of [-1,1]){
+  const pillar=new THREE.Mesh(
+   new THREE.BoxGeometry(.45,3.5,.7),
+   towerLight
+  );
+  pillar.position.set(side*1.35,1.75,10);
+  pillar.castShadow=true;
+  group.add(pillar);
+ }
+
+ // Fenster im Turm
+ for(const side of [-1,1]){
+  const windowMesh=new THREE.Mesh(
+   new THREE.BoxGeometry(.12,1.5,1),
+   towerLight
+  );
+  windowMesh.position.set(side*2.55,6.5,7.5);
+  group.add(windowMesh);
+ }
+
+ // Raumbeleuchtung
+ const light=new THREE.PointLight(0xffdca0,3,28);
+ light.position.set(0,3,0);
+ group.add(light);
+
+ const lamp=new THREE.Mesh(
+  new THREE.SphereGeometry(.3,10,8),
+  new THREE.MeshBasicMaterial({color:0xffe3a0})
+ );
+ lamp.position.set(0,3.5,0);
+ group.add(lamp);
+
+ // Gesamte Konstruktion drehen und positionieren
+ group.rotation.y=-angle;
+ group.position.set(pos.x,0,pos.z);
+ scene.add(group);
+
+ buildings.push({
+  x:pos.x,
+  z:pos.z,
+  angle,
+  index,
+  group
+ });
+
+ landmarks.push({
+  x:pos.x,
+  z:pos.z,
+  type:'tower',
+  number:index+1
+ });
+}
+
+towerPositions.forEach((p,i)=>addTower(i,p));
+
+function nearTower(x,z,range=24){
+ return towerPositions.some(p=>Math.hypot(x-p.x,z-p.z)<range);
+}
+
+// --------------------------------------------------
+// SANFTE HÜGEL
+// --------------------------------------------------
+
+const hillGeo=new THREE.SphereGeometry(1,24,12);
+
+for(let i=0;i<28;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=35+Math.random()*390;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
+
+ if(nearTower(x,z,28))continue;
+
+ const hill=new THREE.Mesh(hillGeo,groundMat);
+ hill.position.set(x,-.35,z);
+ hill.scale.set(
+  12+Math.random()*22,
+  .8+Math.random()*1.5,
+  12+Math.random()*22
+ );
+ hill.receiveShadow=true;
+ scene.add(hill);
+}
+
+// --------------------------------------------------
+// BÄUME
+// --------------------------------------------------
+
+const trunkMat=mat(0x493528);
+const leafMat=mat(0x527943);
 const leafGeo=new THREE.SphereGeometry(1,6,5);
+
 const leaves=new THREE.InstancedMesh(leafGeo,leafMat,18000);
 leaves.castShadow=true;
+
 const dummy=new THREE.Object3D();
 let leafCount=0;
+
 function tree(x,z,s){
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25*s,.42*s,4.4*s,7),trunkMat);
- trunk.position.set(x,2.2*s,z);trunk.castShadow=true;scene.add(trunk);
+ const trunk=new THREE.Mesh(
+  new THREE.CylinderGeometry(.25*s,.42*s,4.4*s,7),
+  trunkMat
+ );
+ trunk.position.set(x,2.2*s,z);
+ trunk.castShadow=true;
+ scene.add(trunk);
+
  for(let b=0;b<4;b++){
   const angle=b*Math.PI/2+Math.random();
-  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07*s,.15*s,2.2*s,5),trunkMat);
-  branch.position.set(x+Math.cos(angle)*.8*s,3.1*s,z+Math.sin(angle)*.8*s);
+
+  const branch=new THREE.Mesh(
+   new THREE.CylinderGeometry(.07*s,.15*s,2.2*s,5),
+   trunkMat
+  );
+
+  branch.position.set(
+   x+Math.cos(angle)*.8*s,
+   3.1*s,
+   z+Math.sin(angle)*.8*s
+  );
+
   branch.rotation.z=-Math.cos(angle)*.6;
   branch.rotation.x=Math.sin(angle)*.6;
   scene.add(branch);
  }
+
  for(let i=0;i<90;i++){
-  const a=Math.random()*Math.PI*2,rr=Math.random()*3.7*s;
-  dummy.position.set(x+Math.cos(a)*rr,(3+Math.random()*4)*s,z+Math.sin(a)*rr);
-  dummy.rotation.set(Math.random()*2,Math.random()*6,Math.random()*2);
+  const a=Math.random()*Math.PI*2;
+  const rr=Math.random()*3.7*s;
+
+  dummy.position.set(
+   x+Math.cos(a)*rr,
+   (3+Math.random()*4)*s,
+   z+Math.sin(a)*rr
+  );
+
+  dummy.rotation.set(
+   Math.random()*2,
+   Math.random()*6,
+   Math.random()*2
+  );
+
   const v=(.3+Math.random()*.6)*s;
   dummy.scale.set(v*1.4,v*.7,v);
   dummy.updateMatrix();
-  if(leafCount<18000)leaves.setMatrixAt(leafCount++,dummy.matrix);
+
+  if(leafCount<18000){
+   leaves.setMatrixAt(leafCount++,dummy.matrix);
+  }
  }
+
  obstacles.push({x,z,r:1.15*s});
  landmarks.push({x,z,type:'tree'});
 }
+
 for(let i=0;i<160;i++){
- const a=Math.random()*Math.PI*2,r=25+Math.random()*455;
- tree(Math.cos(a)*r,Math.sin(a)*r,.65+Math.random()*.8);
-}
-leaves.count=leafCount;leaves.instanceMatrix.needsUpdate=true;scene.add(leaves);
+ const a=Math.random()*Math.PI*2;
+ const r=25+Math.random()*455;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
 
-// Felsen
+ if(nearTower(x,z,25))continue;
+ tree(x,z,.65+Math.random()*.8);
+}
+
+leaves.count=leafCount;
+leaves.instanceMatrix.needsUpdate=true;
+scene.add(leaves);
+
+// --------------------------------------------------
+// FELSEN
+// --------------------------------------------------
+
 const rockMat=mat(0x77786c);
+
 for(let i=0;i<115;i++){
- const a=Math.random()*Math.PI*2,r=18+Math.random()*465;
- const x=Math.cos(a)*r,z=Math.sin(a)*r,s=.7+Math.random()*2.7;
- const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(s,1),rockMat);
- rock.position.set(x,s*.6,z);rock.scale.y=.7;
+ const a=Math.random()*Math.PI*2;
+ const r=18+Math.random()*465;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
+
+ if(nearTower(x,z,25))continue;
+
+ const s=.7+Math.random()*2.7;
+
+ const rock=new THREE.Mesh(
+  new THREE.DodecahedronGeometry(s,1),
+  rockMat
+ );
+
+ rock.position.set(x,s*.6,z);
+ rock.scale.y=.7;
  rock.rotation.set(Math.random(),Math.random()*4,Math.random());
- rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
- obstacles.push({x,z,r:s+.5});landmarks.push({x,z,type:'rock'});
+ rock.castShadow=true;
+ rock.receiveShadow=true;
+ scene.add(rock);
+
+ obstacles.push({x,z,r:s+.5});
+ landmarks.push({x,z,type:'rock'});
 }
 
-// Ruinen
+// --------------------------------------------------
+// RUINEN
+// --------------------------------------------------
+
 const ruinMat=mat(0x858273);
+
 for(let i=0;i<9;i++){
- const a=i*Math.PI*2/9,r=190+Math.random()*200;
- const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const a=i*Math.PI*2/9;
+ const r=190+Math.random()*180;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
+
+ if(nearTower(x,z,25))continue;
+
  const group=new THREE.Group();
+
  for(let p=0;p<5;p++){
   const an=p*Math.PI*2/5;
-  const pillar=new THREE.Mesh(new THREE.BoxGeometry(1.5,5.5,1.5),ruinMat);
-  pillar.position.set(Math.cos(an)*5,2.75,Math.sin(an)*5);
-  pillar.castShadow=true;group.add(pillar);
-  obstacles.push({x:x+Math.cos(an)*5,z:z+Math.sin(an)*5,r:1.3});
+
+  const pillar=new THREE.Mesh(
+   new THREE.BoxGeometry(1.5,5.5,1.5),
+   ruinMat
+  );
+
+  pillar.position.set(
+   Math.cos(an)*5,
+   2.75,
+   Math.sin(an)*5
+  );
+
+  pillar.castShadow=true;
+  group.add(pillar);
+
+  obstacles.push({
+   x:x+Math.cos(an)*5,
+   z:z+Math.sin(an)*5,
+   r:1.3
+  });
  }
- group.position.set(x,0,z);scene.add(group);
+
+ group.position.set(x,0,z);
+ scene.add(group);
  landmarks.push({x,z,type:'ruin'});
 }
 
-// Gras als Instanzen
-const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,1,3),mat(0x718b4b),2400);
-for(let i=0;i<2400;i++){
- const a=Math.random()*Math.PI*2,r=12+Math.random()*470;
- dummy.position.set(Math.cos(a)*r,.35,Math.sin(a)*r);
- dummy.rotation.set(0,Math.random()*6,0);
- const s=.3+Math.random()*.8;dummy.scale.set(s,s,s);
- dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);
-}
-grass.instanceMatrix.needsUpdate=true;scene.add(grass);
+// --------------------------------------------------
+// GRAS
+// --------------------------------------------------
 
-// Pilze
-const stemMat=mat(0xe3d9bd),capMat=mat(0xa94e3c);
+const grass=new THREE.InstancedMesh(
+ new THREE.ConeGeometry(.12,1,3),
+ mat(0x718b4b),
+ 2400
+);
+
+for(let i=0;i<2400;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=12+Math.random()*470;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
+
+ if(nearTower(x,z,25))continue;
+
+ dummy.position.set(x,.35,z);
+ dummy.rotation.set(0,Math.random()*6,0);
+
+ const s=.3+Math.random()*.8;
+ dummy.scale.set(s,s,s);
+ dummy.updateMatrix();
+ grass.setMatrixAt(i,dummy.matrix);
+}
+
+grass.instanceMatrix.needsUpdate=true;
+scene.add(grass);
+
+// --------------------------------------------------
+// PILZE
+// --------------------------------------------------
+
+const stemMat=mat(0xe3d9bd);
+const capMat=mat(0xa94e3c);
+
 for(let i=0;i<65;i++){
- const a=Math.random()*Math.PI*2,r=20+Math.random()*450;
- const x=Math.cos(a)*r,z=Math.sin(a)*r,s=.4+Math.random()*.65;
- const stem=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.17*s,.6*s,7),stemMat);
- stem.position.set(x,.3*s,z);scene.add(stem);
- const cap=new THREE.Mesh(new THREE.SphereGeometry(.4*s,8,6),capMat);
- cap.scale.y=.45;cap.position.set(x,.65*s,z);scene.add(cap);
+ const a=Math.random()*Math.PI*2;
+ const r=20+Math.random()*450;
+ const x=Math.cos(a)*r;
+ const z=Math.sin(a)*r;
+
+ if(nearTower(x,z,25))continue;
+
+ const s=.4+Math.random()*.65;
+
+ const stem=new THREE.Mesh(
+  new THREE.CylinderGeometry(.12*s,.17*s,.6*s,7),
+  stemMat
+ );
+ stem.position.set(x,.3*s,z);
+ scene.add(stem);
+
+ const cap=new THREE.Mesh(
+  new THREE.SphereGeometry(.4*s,8,6),
+  capMat
+ );
+ cap.scale.y=.45;
+ cap.position.set(x,.65*s,z);
+ scene.add(cap);
+
  landmarks.push({x,z,type:'mushroom'});
 }
 
-// Wurm-Baukasten: Kopf und Körpersegmente sind einzelne Meshes.
-// Die Segmente werden anhand der zurückgelegten Spur positioniert.
+// --------------------------------------------------
+// WÜRMER
+// --------------------------------------------------
+
 const playerMat=mat(0xd6c65f,.55);
 const enemyMat=mat(0x3b9b55,.55);
 const eyeMat=mat(0x06140a);
+
 function makeWorm(isEnemy=false){
  const group=new THREE.Group();
  const material=isEnemy?enemyMat:playerMat;
- const head=new THREE.Mesh(new THREE.SphereGeometry(isEnemy?.9:.76,16,12),material);
- head.scale.set(1.3,.72,1);
+
+ // Kugelrunder Kopf ohne Oval-Verformung
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(isEnemy?.9:.76,24,20),
+  material
+ );
+
  head.position.y=.85;
- head.castShadow=true;group.add(head);
+ head.castShadow=true;
+ group.add(head);
+
  if(isEnemy){
   for(const side of [-1,1]){
-   const eye=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),eyeMat);
-   eye.position.set(side*.4,1.15,.35);group.add(eye);
+   const eye=new THREE.Mesh(
+    new THREE.SphereGeometry(.12,8,6),
+    eyeMat
+   );
+   eye.position.set(side*.4,1.15,.35);
+   group.add(eye);
   }
  }
+
  const segments=[];
+
  for(let i=0;i<12;i++){
   const radius=(isEnemy?.72:.62)-i*.022;
-  const seg=new THREE.Mesh(new THREE.SphereGeometry(radius,12,9),material);
-  seg.scale.y=.72;
+
+  const seg=new THREE.Mesh(
+   new THREE.SphereGeometry(radius,14,12),
+   material
+  );
+
+  seg.scale.y=.85;
   seg.castShadow=true;
   scene.add(seg);
   segments.push(seg);
  }
- return {group,head,segments,trail:[],yaw:0,isEnemy};
+
+ return {
+  group,
+  head,
+  segments,
+  trail:[],
+  distance:0,
+  lastX:null,
+  lastZ:null,
+  yaw:0,
+  isEnemy
+ };
 }
+
 const player=makeWorm(false);
 scene.add(player.group);
-player.group.position.set(0,0,0);
 
 function updateBody(w,dt){
  const p=w.group.position;
- w.trail.unshift({x:p.x,z:p.z,yaw:w.yaw});
- if(w.trail.length>70)w.trail.pop();
- for(let i=0;i<w.segments.length;i++){
-  const sample=w.trail[Math.min(w.trail.length-1,(i+1)*3+1)];
-  if(!sample)continue;
-  const seg=w.segments[i];
-  const target=new THREE.Vector3(sample.x,.68,sample.z);
-  seg.position.lerp(target,Math.min(1,dt*15));
-  seg.rotation.y=sample.yaw;
+ const fx=Math.sin(w.yaw);
+ const fz=-Math.cos(w.yaw);
+
+ if(w.lastX===null){
+  w.lastX=p.x;
+  w.lastZ=p.z;
+
+  for(let i=0;i<=120;i++){
+   const d=i*.15;
+   w.trail.push({
+    x:p.x-fx*d,
+    z:p.z-fz*d,
+    d:-d
+   });
+  }
  }
- w.group.rotation.y=w.yaw;
+
+ const moved=Math.hypot(p.x-w.lastX,p.z-w.lastZ);
+
+ if(moved>=.12){
+  w.distance+=moved;
+
+  w.trail.unshift({
+   x:p.x,
+   z:p.z,
+   d:w.distance
+  });
+
+  w.lastX=p.x;
+  w.lastZ=p.z;
+ }
+
+ while(
+  w.trail.length>0 &&
+  w.distance-w.trail[w.trail.length-1].d>15
+ ){
+  w.trail.pop();
+ }
+
+ for(let i=0;i<w.segments.length;i++){
+  const targetD=w.distance-(i+1)*.95;
+
+  let newer=w.trail[0];
+  let older=w.trail[w.trail.length-1];
+
+  for(let j=0;j<w.trail.length-1;j++){
+   if(
+    w.trail[j].d>=targetD &&
+    w.trail[j+1].d<=targetD
+   ){
+    newer=w.trail[j];
+    older=w.trail[j+1];
+    break;
+   }
+  }
+
+  const range=newer.d-older.d;
+  const t=range>0?(newer.d-targetD)/range:0;
+
+  const x=THREE.MathUtils.lerp(newer.x,older.x,t);
+  const z=THREE.MathUtils.lerp(newer.z,older.z,t);
+
+  w.segments[i].position.lerp(
+   new THREE.Vector3(x,.68,z),
+   Math.min(1,dt*18)
+  );
+ }
+
+ // Der Kopf und der ganze Wurm zeigen in dieselbe Richtung
+ w.group.rotation.y=-w.yaw;
 }
+
 function removeWorm(w){
  scene.remove(w.group);
  for(const s of w.segments)scene.remove(s);
 }
 
-// Kollisionsprüfung
+// --------------------------------------------------
+// KOLLISIONEN
+// --------------------------------------------------
+
+function distanceToSegment(px,pz,x1,z1,x2,z2){
+ const dx=x2-x1;
+ const dz=z2-z1;
+ const len=dx*dx+dz*dz;
+
+ if(len===0)return Math.hypot(px-x1,pz-z1);
+
+ const t=THREE.MathUtils.clamp(
+  ((px-x1)*dx+(pz-z1)*dz)/len,
+  0,1
+ );
+
+ const x=x1+t*dx;
+ const z=z1+t*dz;
+
+ return Math.hypot(px-x,pz-z);
+}
+
 function collides(x,z,radius=.8){
  if(Math.hypot(x,z)>WORLD-5)return true;
+
  for(const o of obstacles){
-  const dx=x-o.x,dz=z-o.z,min=radius+o.r;
+  const dx=x-o.x;
+  const dz=z-o.z;
+  const min=radius+o.r;
+
   if(dx*dx+dz*dz<min*min)return true;
  }
+
+ // Wände der drei Gebäude
+ for(const w of buildingWalls){
+  if(
+   distanceToSegment(x,z,w.x1,w.z1,w.x2,w.z2)
+   <radius+w.r
+  ){
+   return true;
+  }
+ }
+
  return false;
 }
+
 function moveWithCollision(obj,dx,dz,radius){
- const nx=obj.position.x+dx,nz=obj.position.z+dz;
- if(!collides(nx,nz,radius)){obj.position.x=nx;obj.position.z=nz;return;}
- if(!collides(obj.position.x+dx,obj.position.z,radius))obj.position.x+=dx;
- if(!collides(obj.position.x,obj.position.z+dz,radius))obj.position.z+=dz;
+ const nx=obj.position.x+dx;
+ const nz=obj.position.z+dz;
+
+ if(!collides(nx,nz,radius)){
+  obj.position.x=nx;
+  obj.position.z=nz;
+  return;
+ }
+
+ if(!collides(obj.position.x+dx,obj.position.z,radius)){
+  obj.position.x+=dx;
+ }
+
+ if(!collides(obj.position.x,obj.position.z+dz,radius)){
+  obj.position.z+=dz;
+ }
 }
+
 function randomPoint(){
- const a=Math.random()*Math.PI*2,r=18+Math.random()*460;
- return {x:Math.cos(a)*r,z:Math.sin(a)*r};
+ const a=Math.random()*Math.PI*2;
+ const r=18+Math.random()*460;
+
+ return {
+  x:Math.cos(a)*r,
+  z:Math.sin(a)*r
+ };
 }
+
 function safeEnemyPoint(){
  for(let i=0;i<1000;i++){
   const p=randomPoint();
+
   if(Math.hypot(p.x,p.z)<SAFE_RADIUS+2)continue;
-  if(Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<18)continue;
+  if(nearTower(p.x,p.z,20))continue;
+
+  if(
+   Math.hypot(
+    p.x-player.group.position.x,
+    p.z-player.group.position.z
+   )<18
+  )continue;
+
+  if(collides(p.x,p.z,1))continue;
+
   return p;
  }
+
  return {x:30,z:30};
 }
 
-// 50 Gegner
+// --------------------------------------------------
+// 50 GEGNER
+// --------------------------------------------------
+
 function spawnEnemy(){
- const p=safeEnemyPoint(),e=makeWorm(true);
+ const p=safeEnemyPoint();
+ const e=makeWorm(true);
+
  e.group.position.set(p.x,0,p.z);
  e.yaw=Math.random()*Math.PI*2;
  e.speed=3.2+Math.random()*1.5;
  e.attackWait=Math.random()*4;
  e.dash=null;
+
  scene.add(e.group);
  enemies.push(e);
 }
+
 for(let i=0;i<ENEMY_COUNT;i++)spawnEnemy();
 
-// Heil-Pellets
-const pelletMat= new THREE.MeshStandardMaterial({color:0xffe34e,emissive:0x997000,emissiveIntensity:1.4});
+// --------------------------------------------------
+// HEIL-PELLETS
+// --------------------------------------------------
+
+const pelletMat=new THREE.MeshStandardMaterial({
+ color:0xffe34e,
+ emissive:0x997000,
+ emissiveIntensity:1.4
+});
+
 function addPellet(){
  const p=randomPoint();
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),pelletMat);
- mesh.position.set(p.x,.7,p.z);mesh.castShadow=true;scene.add(mesh);
- pellets.push({mesh,x:p.x,z:p.z,active:true,respawn:0});
+
+ const mesh=new THREE.Mesh(
+  new THREE.SphereGeometry(.42,10,8),
+  pelletMat
+ );
+
+ mesh.position.set(p.x,.7,p.z);
+ mesh.castShadow=true;
+ scene.add(mesh);
+
+ pellets.push({
+  mesh,
+  x:p.x,
+  z:p.z,
+  active:true,
+  respawn:0
+ });
 }
+
 for(let i=0;i<35;i++)addPellet();
 
-// Kamera und Steuerung
+// --------------------------------------------------
+// ANGRIFF UND AUSWEICHROLLE
+// --------------------------------------------------
+
 function dashAttack(){
- if(!started||gameOver||mapOpen||attackCooldown>0||playerDash)return;
+ if(
+  !started ||
+  gameOver ||
+  mapOpen ||
+  attackCooldown>0 ||
+  playerDash
+ )return;
+
  attackCooldown=1;
- playerDash={time:.38,dir:new THREE.Vector3(Math.sin(player.yaw),0,-Math.cos(player.yaw)),hit:new Set()};
+
+ playerDash={
+  time:.38,
+  dir:new THREE.Vector3(
+   Math.sin(player.yaw),
+   0,
+   -Math.cos(player.yaw)
+  ),
+  hit:new Set()
+ };
 }
+
 function dodge(){
- if(!started||gameOver||mapOpen||dodgeTime>0)return;
- dodgeTime=.55;invulnerable=.7;
+ if(
+  !started ||
+  gameOver ||
+  mapOpen ||
+  dodgeTime>0
+ )return;
+
+ dodgeTime=.35;
+ invulnerable=.5;
 }
+
+// --------------------------------------------------
+// MAUS UND TASTATUR
+// --------------------------------------------------
+
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+
 renderer.domElement.addEventListener('mousedown',e=>{
  if(!started||mapOpen)return;
+
  if(e.button===0){
-  mouseDown=true;mouseDragged=false;
-  mouseStartX=e.clientX;mouseStartY=e.clientY;
+  mouseDown=true;
+  mouseDragged=false;
+  mouseStartX=e.clientX;
+  mouseStartY=e.clientY;
  }
+
  if(e.button===2)dodge();
 });
+
 window.addEventListener('mousemove',e=>{
- if(mouseDown){
-  const dx=e.clientX-mouseStartX,dy=e.clientY-mouseStartY;
-  if(Math.abs(dx)+Math.abs(dy)>4)mouseDragged=true;
+ if(mouseDown&&!mapOpen){
+  const dx=e.clientX-mouseStartX;
+  const dy=e.clientY-mouseStartY;
+
+  if(Math.abs(dx)+Math.abs(dy)>4){
+   mouseDragged=true;
+  }
+
   if(mouseDragged){
    cameraYaw-=dx*.006;
-   cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.004,.25,1.15);
+
+   cameraPitch=THREE.MathUtils.clamp(
+    cameraPitch+dy*.004,
+    .25,
+    1.15
+   );
+
    lastMouseMove=performance.now();
-   mouseStartX=e.clientX;mouseStartY=e.clientY;
+   mouseStartX=e.clientX;
+   mouseStartY=e.clientY;
   }
  }
 });
+
 window.addEventListener('mouseup',e=>{
  if(e.button===0&&mouseDown){
   if(!mouseDragged)dashAttack();
   mouseDown=false;
  }
 });
+
 renderer.domElement.addEventListener('wheel',e=>{
- cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.025,9,40);
+ cameraDistance=THREE.MathUtils.clamp(
+  cameraDistance+e.deltaY*.025,
+  9,40
+ );
 });
+
 window.addEventListener('keydown',e=>{
  keys[e.key.toLowerCase()]=true;
- if(e.key.toLowerCase()==='e'&&started)toggleMap();
- if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
-});
-window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-// Vollbildkarte
+ if(e.key.toLowerCase()==='e'&&started){
+  toggleMap();
+ }
+
+ if(
+  [' ','arrowup','arrowdown','arrowleft','arrowright']
+  .includes(e.key.toLowerCase())
+ ){
+  e.preventDefault();
+ }
+});
+
+window.addEventListener('keyup',e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+// --------------------------------------------------
+// KARTE
+// --------------------------------------------------
+
 const mapPanel=document.getElementById('mapPanel');
 const mapCanvas=document.getElementById('mapCanvas');
 const ctx=mapCanvas.getContext('2d');
+
 function resizeMap(){
  const d=Math.min(devicePixelRatio||1,2);
- mapCanvas.width=innerWidth*d;mapCanvas.height=innerHeight*d;
+
+ mapCanvas.width=innerWidth*d;
+ mapCanvas.height=innerHeight*d;
+
  ctx.setTransform(d,0,0,d,0,0);
+
  if(mapOpen)drawMap();
 }
+
 function drawMap(){
- const w=innerWidth,h=innerHeight;
- ctx.clearRect(0,0,w,h);ctx.fillStyle='#17251b';ctx.fillRect(0,0,w,h);
- const scale=Math.min(w,h)*.43/WORLD*mapZoom,cx=w/2+mapX,cy=h/2+mapY;
- ctx.save();ctx.translate(cx,cy);ctx.scale(scale,-scale);
- ctx.beginPath();ctx.arc(0,0,WORLD,0,Math.PI*2);
- ctx.fillStyle='#40583a';ctx.fill();
- ctx.strokeStyle='#91aaa0';ctx.lineWidth=4/scale;ctx.stroke();
+ const w=innerWidth;
+ const h=innerHeight;
+
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle='#17251b';
+ ctx.fillRect(0,0,w,h);
+
+ const scale=Math.min(w,h)*.43/WORLD*mapZoom;
+ const cx=w/2+mapX;
+ const cy=h/2+mapY;
+
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.scale(scale,-scale);
+
+ ctx.beginPath();
+ ctx.arc(0,0,WORLD,0,Math.PI*2);
+ ctx.fillStyle='#40583a';
+ ctx.fill();
+
+ ctx.strokeStyle='#91aaa0';
+ ctx.lineWidth=4/scale;
+ ctx.stroke();
+
  for(const p of landmarks){
   ctx.beginPath();
-  if(p.type==='tree'){ctx.fillStyle='#1c693c';ctx.arc(p.x,p.z,2.3,0,Math.PI*2);ctx.fill();}
-  if(p.type==='rock'){ctx.fillStyle='#aaa99a';ctx.arc(p.x,p.z,2.4,0,Math.PI*2);ctx.fill();}
-  if(p.type==='ruin'){ctx.fillStyle='#c7bda1';ctx.fillRect(p.x-5,p.z-5,10,10);}
-  if(p.type==='mushroom'){ctx.fillStyle='#d36b52';ctx.arc(p.x,p.z,2,0,Math.PI*2);ctx.fill();}
+
+  if(p.type==='tree'){
+   ctx.fillStyle='#1c693c';
+   ctx.arc(p.x,p.z,2.3,0,Math.PI*2);
+   ctx.fill();
+  }
+
+  if(p.type==='rock'){
+   ctx.fillStyle='#aaa99a';
+   ctx.arc(p.x,p.z,2.4,0,Math.PI*2);
+   ctx.fill();
+  }
+
+  if(p.type==='ruin'){
+   ctx.fillStyle='#c7bda1';
+   ctx.fillRect(p.x-5,p.z-5,10,10);
+  }
+
+  if(p.type==='mushroom'){
+   ctx.fillStyle='#d36b52';
+   ctx.arc(p.x,p.z,2,0,Math.PI*2);
+   ctx.fill();
+  }
+
+  if(p.type==='tower'){
+   ctx.fillStyle='#e7d69b';
+   ctx.fillRect(p.x-9,p.z-9,18,18);
+
+   ctx.strokeStyle='#fff2c2';
+   ctx.lineWidth=2/scale;
+   ctx.strokeRect(p.x-9,p.z-9,18,18);
+  }
  }
+
+ // Heil-Pellets
  for(const p of pellets){
   if(!p.active)continue;
-  ctx.beginPath();ctx.fillStyle='#ffe44b';ctx.arc(p.x,p.z,3.5,0,Math.PI*2);ctx.fill();
+
+  ctx.beginPath();
+  ctx.fillStyle='#ffe44b';
+  ctx.arc(p.x,p.z,3.5,0,Math.PI*2);
+  ctx.fill();
  }
+
  // Sicherheitskreis
- ctx.beginPath();ctx.strokeStyle='#fff';ctx.lineWidth=2/scale;
- ctx.arc(0,0,SAFE_RADIUS,0,Math.PI*2);ctx.stroke();
+ ctx.beginPath();
+ ctx.strokeStyle='#fff';
+ ctx.lineWidth=2/scale;
+ ctx.arc(0,0,SAFE_RADIUS,0,Math.PI*2);
+ ctx.stroke();
+
+ // Türme beschriften
+ for(const b of buildings){
+  ctx.save();
+  ctx.scale(1,-1);
+  ctx.fillStyle='#fff2c2';
+  ctx.font=`${13/scale}px Arial`;
+  ctx.textAlign='center';
+  ctx.fillText(
+   'TURM '+(b.index+1),
+   b.x*scale,
+   -b.z*scale-14
+  );
+  ctx.restore();
+ }
+
  // Spieler
- ctx.beginPath();ctx.fillStyle='#ffe66b';
- ctx.arc(player.group.position.x,player.group.position.z,5,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();
+ ctx.fillStyle='#ffe66b';
+ ctx.arc(
+  player.group.position.x,
+  player.group.position.z,
+  5,0,Math.PI*2
+ );
+ ctx.fill();
+
  ctx.restore();
- ctx.fillStyle='#fff';ctx.font='14px Arial';
- ctx.fillText('Gelb: Du und Heil-Pellets · Grün: Wald · Hell: Felsen und Ruinen',20,h-25);
+
+ ctx.fillStyle='#fff';
+ ctx.font='14px Arial';
+ ctx.fillText(
+  'Gelb: Du und Heil-Pellets · Gold: Türme · Grün: Wald · Hell: Felsen und Ruinen',
+  20,h-25
+ );
 }
+
 function toggleMap(){
- mapOpen=!mapOpen;mapPanel.style.display=mapOpen?'block':'none';
+ mapOpen=!mapOpen;
+ mapPanel.style.display=mapOpen?'block':'none';
+
  if(mapOpen)drawMap();
 }
+
 document.getElementById('closeMap').onclick=toggleMap;
+
 mapCanvas.addEventListener('mousedown',e=>{
- mapDragging=true;mapLastX=e.clientX;mapLastY=e.clientY;
+ mapDragging=true;
+ mapLastX=e.clientX;
+ mapLastY=e.clientY;
 });
-window.addEventListener('mouseup',()=>mapDragging=false);
+
+window.addEventListener('mouseup',()=>{
+ mapDragging=false;
+});
+
 window.addEventListener('mousemove',e=>{
  if(mapDragging&&mapOpen){
-  mapX+=e.clientX-mapLastX;mapY+=e.clientY-mapLastY;
-  mapLastX=e.clientX;mapLastY=e.clientY;drawMap();
+  mapX+=e.clientX-mapLastX;
+  mapY+=e.clientY-mapLastY;
+
+  mapLastX=e.clientX;
+  mapLastY=e.clientY;
+
+  drawMap();
  }
 });
+
 mapCanvas.addEventListener('wheel',e=>{
- e.preventDefault();mapZoom=THREE.MathUtils.clamp(mapZoom*(e.deltaY>0?.9:1.1),.5,4);drawMap();
+ e.preventDefault();
+
+ mapZoom=THREE.MathUtils.clamp(
+  mapZoom*(e.deltaY>0?.9:1.1),
+  .5,4
+ );
+
+ drawMap();
 },{passive:false});
+
 resizeMap();
+
+// --------------------------------------------------
+// SPIEL STARTEN
+// --------------------------------------------------
 
 document.getElementById('startButton').onclick=()=>{
  document.getElementById('start').style.display='none';
- started=true;lastMouseMove=performance.now();
+ started=true;
+ lastMouseMove=performance.now();
 };
 
-// Spielerbewegung
+// --------------------------------------------------
+// SPIELERBEWEGUNG
+// --------------------------------------------------
+
 function updatePlayer(dt){
  attackCooldown=Math.max(0,attackCooldown-dt);
  invulnerable=Math.max(0,invulnerable-dt);
@@ -431,142 +1215,290 @@ function updatePlayer(dt){
 
  const forward=keys.w||keys.arrowup;
  const reverse=keys.s||keys.arrowdown;
- const steering=(keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0);
- if(forward||reverse)player.yaw+=steering*2.25*dt;
- else player.yaw+=steering*1.5*dt;
 
- if(keys.shift&&sprintEnergy>0&&!sprinting){
-  sprinting=true;sprintTime=sprintEnergy*5;
+ // A = rechts, D = links
+ const steering=
+  (keys.a||keys.arrowleft?1:0)-
+  (keys.d||keys.arrowright?1:0);
+
+ if(forward||reverse){
+  player.yaw+=steering*2.25*dt;
+ }else{
+  player.yaw+=steering*1.5*dt;
  }
+
+ // Sprint nur solange Shift gedrückt wird
  let speed=6.2;
- if(sprinting){
+
+ if(keys.shift&&sprintEnergy>0){
   speed*=3;
-  sprintTime-=dt;
-  sprintEnergy=Math.max(0,sprintTime/5);
-  if(sprintTime<=0){sprinting=false;sprintEnergy=0;}
- }else sprintEnergy=Math.min(1,sprintEnergy+dt/5);
+  sprintEnergy=Math.max(0,sprintEnergy-dt/5);
+ }else{
+  sprintEnergy=Math.min(1,sprintEnergy+dt/5);
+ }
 
  if(playerDash){
-  moveWithCollision(player.group,playerDash.dir.x*24*dt,playerDash.dir.z*24*dt,.8);
+  moveWithCollision(
+   player.group,
+   playerDash.dir.x*24*dt,
+   playerDash.dir.z*24*dt,
+   .8
+  );
+
   playerDash.time-=dt;
-  if(playerDash.time<=0)playerDash=null;
+
+  if(playerDash.time<=0){
+   playerDash=null;
+  }
  }else if(dodgeTime>0){
-  const right=new THREE.Vector3(Math.cos(player.yaw),0,Math.sin(player.yaw));
-  moveWithCollision(player.group,right.x*17*dt,right.z*17*dt,.8);
+  const right=new THREE.Vector3(
+   Math.cos(player.yaw),
+   0,
+   Math.sin(player.yaw)
+  );
+
+  moveWithCollision(
+   player.group,
+   right.x*8.5*dt,
+   right.z*8.5*dt,
+   .8
+  );
  }else{
-  let movement=forward?1:reverse?-.48:0;
+  const movement=forward?1:reverse?-.48:0;
+
   if(movement){
-   moveWithCollision(player.group,Math.sin(player.yaw)*speed*movement*dt,-Math.cos(player.yaw)*speed*movement*dt,.8);
+   moveWithCollision(
+    player.group,
+    Math.sin(player.yaw)*speed*movement*dt,
+    -Math.cos(player.yaw)*speed*movement*dt,
+    .8
+   );
   }
  }
+
  player.group.position.y=Math.sin(performance.now()*.006)*.05;
+
  updateBody(player,dt);
- document.getElementById('energy').style.width=(sprintEnergy*100)+'%';
- document.getElementById('hearts').textContent=Array.from({length:5},(_,i)=>i<hearts?'♥':'♡').join(' ');
+
+ document.getElementById('energy').style.width=
+  (sprintEnergy*100)+'%';
+
+ document.getElementById('hearts').textContent=
+  Array.from(
+   {length:5},
+   (_,i)=>i<hearts?'♥':'♡'
+  ).join(' ');
 }
+
+// --------------------------------------------------
+// SCHADEN
+// --------------------------------------------------
 
 function damagePlayer(){
  if(invulnerable>0||gameOver)return;
- hearts--;invulnerable=1.25;
+
+ hearts--;
+ invulnerable=1.25;
+
  if(hearts<=0){
-  gameOver=true;document.getElementById('gameover').style.display='flex';
+  gameOver=true;
+  document.getElementById('gameover').style.display='flex';
  }
 }
 
-// Gegner verfolgen den Spieler
+// --------------------------------------------------
+// GEGNER
+// --------------------------------------------------
+
 function updateEnemies(dt){
  for(let i=enemies.length-1;i>=0;i--){
   const e=enemies[i];
+
   const dx=player.group.position.x-e.group.position.x;
   const dz=player.group.position.z-e.group.position.z;
   const dist=Math.hypot(dx,dz);
+
   e.attackWait-=dt;
+
   if(e.dash){
-   moveWithCollision(e.group,e.dash.x*13*dt,e.dash.z*13*dt,.95);
-   e.dash.time-=dt;if(e.dash.time<=0)e.dash=null;
+   moveWithCollision(
+    e.group,
+    e.dash.x*13*dt,
+    e.dash.z*13*dt,
+    .95
+   );
+
+   e.dash.time-=dt;
+
+   if(e.dash.time<=0)e.dash=null;
   }else{
    const target=Math.atan2(dx,-dz);
+
    let diff=((target-e.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-   e.yaw+=THREE.MathUtils.clamp(diff,-2.2*dt,2.2*dt);
+
+   e.yaw+=THREE.MathUtils.clamp(
+    diff,
+    -2.2*dt,
+    2.2*dt
+   );
+
    if(dist<48&&dist>2.3){
     if(dist<13&&e.attackWait<=0){
-     e.dash={x:Math.sin(e.yaw),z:-Math.cos(e.yaw),time:.45};
+     e.dash={
+      x:Math.sin(e.yaw),
+      z:-Math.cos(e.yaw),
+      time:.45
+     };
+
      e.attackWait=3+Math.random()*2;
     }else{
-     moveWithCollision(e.group,Math.sin(e.yaw)*e.speed*dt,-Math.cos(e.yaw)*e.speed*dt,.95);
+     moveWithCollision(
+      e.group,
+      Math.sin(e.yaw)*e.speed*dt,
+      -Math.cos(e.yaw)*e.speed*dt,
+      .95
+     );
     }
-   }else if(Math.random()<.006)e.yaw+=(Math.random()-.5)*2;
-  }
-  e.group.rotation.y=e.yaw;
-  if(dist<2.1)damagePlayer();
-
-  // Dashattacke trifft nur Gegner nahe der Spielerposition
-  if(playerDash&&!playerDash.hit.has(e)){
-   const d=Math.hypot(player.group.position.x-e.group.position.x,player.group.position.z-e.group.position.z);
-   if(d<3){
-    playerDash.hit.add(e);removeWorm(e);enemies.splice(i,1);spawnEnemy();continue;
+   }else if(Math.random()<.006){
+    e.yaw+=(Math.random()-.5)*2;
    }
   }
+
+  e.group.rotation.y=-e.yaw;
+
+  // Gegnerkontakt kostet ein Herz.
+  // Während der eigenen Dash-Attacke kein Kontaktschaden.
+  if(dist<2.1&&!playerDash){
+   damagePlayer();
+  }
+
+  // Eigene Dash-Attacke kann Gegner treffen
+  if(playerDash&&!playerDash.hit.has(e)){
+   const d=Math.hypot(
+    player.group.position.x-e.group.position.x,
+    player.group.position.z-e.group.position.z
+   );
+
+   if(d<3){
+    playerDash.hit.add(e);
+    removeWorm(e);
+    enemies.splice(i,1);
+    spawnEnemy();
+    continue;
+   }
+  }
+
   updateBody(e,dt);
  }
 }
+
+// --------------------------------------------------
+// HEIL-PELLETS
+// --------------------------------------------------
 
 function updatePellets(dt){
  for(const p of pellets){
   if(!p.active){
    p.respawn-=dt;
+
    if(p.respawn<=0){
-    const q=randomPoint();p.x=q.x;p.z=q.z;p.mesh.position.set(q.x,.7,q.z);
-    p.mesh.visible=true;p.active=true;
+    const q=randomPoint();
+
+    p.x=q.x;
+    p.z=q.z;
+    p.mesh.position.set(q.x,.7,q.z);
+    p.mesh.visible=true;
+    p.active=true;
    }
+
    continue;
   }
+
   p.mesh.rotation.y+=dt*1.8;
-  p.mesh.position.y=.7+Math.sin(performance.now()*.003+p.x)*.15;
-  if(Math.hypot(player.group.position.x-p.x,player.group.position.z-p.z)<1.8){
+
+  p.mesh.position.y=
+   .7+Math.sin(performance.now()*.003+p.x)*.15;
+
+  if(
+   Math.hypot(
+    player.group.position.x-p.x,
+    player.group.position.z-p.z
+   )<1.8
+  ){
    if(hearts<5)hearts++;
-   p.active=false;p.mesh.visible=false;p.respawn=15+Math.random()*20;
+
+   p.active=false;
+   p.mesh.visible=false;
+   p.respawn=15+Math.random()*20;
   }
  }
 }
 
-// Kamera folgt dem Wurm und richtet sich nach 2 Sekunden wieder aus
+// --------------------------------------------------
+// KAMERA
+// --------------------------------------------------
+
 function updateCamera(dt){
  if(performance.now()-lastMouseMove>2000){
   const diff=((player.yaw-cameraYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+
   cameraYaw+=diff*Math.min(1,dt*2.2);
  }
+
  const target=player.group.position;
  const horizontal=Math.cos(cameraPitch)*cameraDistance;
+
  const desired=new THREE.Vector3(
   target.x-Math.sin(cameraYaw)*horizontal,
   target.y+Math.sin(cameraPitch)*cameraDistance+4,
   target.z+Math.cos(cameraYaw)*horizontal
  );
- camera.position.lerp(desired,Math.min(1,dt*4));
+
+ camera.position.lerp(
+  desired,
+  Math.min(1,dt*4)
+ );
+
  camera.lookAt(target.x,1,target.z);
 }
 
+// --------------------------------------------------
+// SPIELSCHLEIFE
+// --------------------------------------------------
+
 function animate(){
  requestAnimationFrame(animate);
+
  const dt=Math.min(clock.getDelta(),.04);
+
  if(started&&!gameOver&&!mapOpen){
   updatePlayer(dt);
   updateEnemies(dt);
   updatePellets(dt);
   updateCamera(dt);
  }
+
  renderer.render(scene,camera);
- if(mapOpen&&Math.random()<.08)drawMap();
+
+ if(mapOpen&&Math.random()<.08){
+  drawMap();
+ }
 }
+
 animate();
+
+// --------------------------------------------------
+// FENSTERGRÖSSE
+// --------------------------------------------------
 
 window.addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
+
  renderer.setSize(innerWidth,innerHeight);
  resizeMap();
 });
+
 </script>
 </body>
 </html>
