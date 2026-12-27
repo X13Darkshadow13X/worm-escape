@@ -7,13 +7,13 @@
 <title>WORM ESCAPE</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#101812;color:white;font-family:Arial}
+body{margin:0;overflow:hidden;background:#111913;color:white;font-family:Arial}
 canvas{display:block}
-#hud{position:fixed;top:15px;left:18px;z-index:3;text-shadow:0 2px 5px #000;font-weight:bold}
+#hud{position:fixed;top:15px;left:18px;z-index:3;text-shadow:0 2px 6px #000;font-weight:bold}
 #hearts{font-size:25px;color:#ff5555;letter-spacing:4px}
 #energyOuter{width:180px;height:12px;background:#333;border:1px solid #aaa;border-radius:10px;overflow:hidden;margin-top:7px}
 #energy{height:100%;background:#e9d84c;width:100%}
-#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#0009;padding:9px 13px;border-radius:8px;font-size:12px;text-align:center;z-index:3;white-space:nowrap}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#000b;padding:10px 15px;border-radius:8px;font-size:12px;text-align:center;z-index:3;white-space:nowrap}
 .overlay{position:fixed;inset:0;background:radial-gradient(#293d30,#060907);z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
 h1{font-size:clamp(40px,8vw,82px);letter-spacing:7px;color:#e5d98d;margin:0 0 15px}
 button{border:0;border-radius:8px;background:#e1d278;padding:14px 32px;font-size:18px;font-weight:bold;cursor:pointer;margin-top:18px}
@@ -33,9 +33,7 @@ button{border:0;border-radius:8px;background:#e1d278;padding:14px 32px;font-size
  <div id="energyOuter"><div id="energy"></div></div>
 </div>
 
-<div id="hint">
- W vorwärts · S rückwärts · A rechts · D links · Linksklick Angriff · Rechtsklick Rolle · E Karte · Shift Sprint
-</div>
+<div id="hint">W vorwärts · S rückwärts · A rechts · D links · Linksklick Angriff · Rechtsklick Rolle · E Karte · Shift Sprint</div>
 
 <div id="start" class="overlay">
  <h1>WORM ESCAPE</h1>
@@ -59,36 +57,47 @@ button{border:0;border-radius:8px;background:#e1d278;padding:14px 32px;font-size
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-// --------------------------------------------------
-// GRUNDLAGEN
-// --------------------------------------------------
+// ==================================================
+// REALISTISCHE GRUNDEINSTELLUNGEN
+// ==================================================
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x17231b);
-scene.fog=new THREE.FogExp2(0x17231b,.00135);
+scene.background=new THREE.Color(0x9aabb0);
+scene.fog=new THREE.FogExp2(0x9aabb0,.00085);
 
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,1500);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,1800);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const renderer=new THREE.WebGLRenderer({
+ antialias:true,
+ powerPreference:"high-performance"
+});
+
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.1;
+renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc5ddc8,0x293323,2));
+scene.add(new THREE.HemisphereLight(0xc8d9df,0x39412d,1.5));
 
-const sun=new THREE.DirectionalLight(0xffe8c6,2.1);
-sun.position.set(-100,160,90);
+const sun=new THREE.DirectionalLight(0xffe5c1,3);
+sun.position.set(-120,180,100);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-180;
 sun.shadow.camera.right=180;
 sun.shadow.camera.top=180;
 sun.shadow.camera.bottom=-180;
+sun.shadow.bias=-.0002;
+sun.shadow.normalBias=.025;
 scene.add(sun);
+
+const fillLight=new THREE.DirectionalLight(0xb2c8d1,.65);
+fillLight.position.set(100,60,-100);
+scene.add(fillLight);
 
 const WORLD=500;
 const ENEMY_COUNT=50;
@@ -103,38 +112,126 @@ const pellets=[];
 const buildings=[];
 const buildingWalls=[];
 
-let started=false;
-let gameOver=false;
-let mapOpen=false;
-
-let hearts=5;
-let sprintEnergy=1;
-let attackCooldown=0;
-let dodgeTime=0;
-let invulnerable=0;
+let started=false,gameOver=false,mapOpen=false;
+let hearts=5,sprintEnergy=1;
+let playerYaw=0,attackCooldown=0,dodgeTime=0,invulnerable=0;
 let playerDash=null;
 
-let cameraYaw=0;
-let cameraPitch=.62;
-let cameraDistance=19;
+let cameraYaw=0,cameraPitch=.62,cameraDistance=19;
 let lastMouseMove=performance.now();
 
-let mouseDown=false;
-let mouseDragged=false;
-let mouseStartX=0;
-let mouseStartY=0;
+let mouseDown=false,mouseDragged=false,mouseStartX=0,mouseStartY=0;
+let mapZoom=1,mapX=0,mapY=0,mapDragging=false,mapLastX=0,mapLastY=0;
 
-let mapZoom=1;
-let mapX=0;
-let mapY=0;
-let mapDragging=false;
-let mapLastX=0;
-let mapLastY=0;
+const clamp=THREE.MathUtils.clamp;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const mat=(color,roughness=1,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 
-const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+// ==================================================
+// PROZEDURALE TEXTUREN
+// ==================================================
 
-const groundMat=mat(0x40543a);
-const groundGeo=new THREE.CircleGeometry(WORLD,180);
+function makeTexture(type,size=512){
+ const c=document.createElement('canvas');
+ c.width=size;c.height=size;
+ const g=c.getContext('2d');
+
+ if(type==='ground'){
+  g.fillStyle='#536248';g.fillRect(0,0,size,size);
+
+  for(let i=0;i<18000;i++){
+   const x=Math.random()*size,y=Math.random()*size;
+   const colors=['#657451','#46563b','#78805a','#4a5b40','#858568','#3d5039'];
+   g.fillStyle=colors[Math.floor(Math.random()*colors.length)];
+   g.globalAlpha=rand(.12,.5);
+   g.fillRect(x,y,rand(1,5),rand(1,4));
+  }
+ }else if(type==='stone'){
+  g.fillStyle='#77776b';g.fillRect(0,0,size,size);
+
+  for(let i=0;i<3000;i++){
+   const x=Math.random()*size,y=Math.random()*size;
+   g.fillStyle=Math.random()>.5?'#a19e8b':'#42483f';
+   g.globalAlpha=rand(.08,.35);
+   g.fillRect(x,y,rand(2,15),rand(2,9));
+  }
+
+  g.globalAlpha=1;
+  for(let y=0;y<size;y+=85){
+   g.strokeStyle='#3f443d';
+   g.lineWidth=4;
+   g.beginPath();g.moveTo(0,y);g.lineTo(size,y);g.stroke();
+  }
+ }else if(type==='bark'){
+  g.fillStyle='#493a2b';g.fillRect(0,0,size,size);
+
+  for(let i=0;i<900;i++){
+   const x=Math.random()*size;
+   g.strokeStyle=Math.random()>.5?'#72533a':'#29251e';
+   g.globalAlpha=rand(.15,.55);
+   g.lineWidth=rand(1,5);
+   g.beginPath();
+   g.moveTo(x,0);
+   g.lineTo(x+rand(-8,8),size);
+   g.stroke();
+  }
+ }else if(type==='moss'){
+  g.fillStyle='#40583c';g.fillRect(0,0,size,size);
+
+  for(let i=0;i<10000;i++){
+   g.fillStyle=Math.random()>.5?'#72834c':'#283d2e';
+   g.globalAlpha=rand(.15,.5);
+   g.beginPath();
+   g.arc(Math.random()*size,Math.random()*size,rand(1,5),0,Math.PI*2);
+   g.fill();
+  }
+ }
+
+ g.globalAlpha=1;
+ const texture=new THREE.CanvasTexture(c);
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=4;
+ return texture;
+}
+
+const groundTexture=makeTexture('ground');
+groundTexture.repeat.set(45,45);
+
+const stoneTexture=makeTexture('stone');
+stoneTexture.repeat.set(2,2);
+
+const barkTexture=makeTexture('bark');
+barkTexture.repeat.set(1,3);
+
+const mossTexture=makeTexture('moss');
+mossTexture.repeat.set(3,3);
+
+const groundMat=new THREE.MeshStandardMaterial({
+ map:groundTexture,
+ roughness:1
+});
+
+const stoneMat=new THREE.MeshStandardMaterial({
+ map:stoneTexture,
+ roughness:.92
+});
+
+const barkMat=new THREE.MeshStandardMaterial({
+ map:barkTexture,
+ roughness:.95
+});
+
+const mossMat=new THREE.MeshStandardMaterial({
+ map:mossTexture,
+ roughness:1
+});
+
+// ==================================================
+// BODEN UND PETRISCHALENRAND
+// ==================================================
+
+const groundGeo=new THREE.CircleGeometry(WORLD,220);
 groundGeo.rotateX(-Math.PI/2);
 
 const ground=new THREE.Mesh(groundGeo,groundMat);
@@ -142,37 +239,52 @@ ground.position.y=-.4;
 ground.receiveShadow=true;
 scene.add(ground);
 
-// --------------------------------------------------
-// PETRISCHALENRAND
-// --------------------------------------------------
-
 const wall=new THREE.Mesh(
- new THREE.CylinderGeometry(WORLD+2,WORLD+2,5,160,1,true),
+ new THREE.CylinderGeometry(WORLD+2,WORLD+2,5,180,1,true),
  new THREE.MeshStandardMaterial({
-  color:0x314b43,
+  color:0x526d68,
   metalness:.35,
-  roughness:.3,
+  roughness:.24,
   side:THREE.DoubleSide
  })
 );
+
 wall.position.y=-2.8;
 scene.add(wall);
 
 const rim=new THREE.Mesh(
- new THREE.TorusGeometry(WORLD,2.2,12,180),
- mat(0x91aaa0,.25)
+ new THREE.TorusGeometry(WORLD,2.2,16,220),
+ new THREE.MeshStandardMaterial({
+  color:0xa5bbb0,
+  metalness:.45,
+  roughness:.22
+ })
 );
 rim.rotation.x=Math.PI/2;
 rim.position.y=.5;
 scene.add(rim);
 
-// --------------------------------------------------
-// DREI TÜRME UND IHRE RÄUME
-// --------------------------------------------------
+// ==================================================
+// HÜGEL
+// ==================================================
 
-// Die Türme liegen auf einem Kreis und sind um 120 Grad versetzt.
-// Jeder Turm hat einen 5x5m Eingangsbereich.
-// Dahinter befindet sich ein Raum mit 20x10m.
+const hillGeo=new THREE.SphereGeometry(1,32,20);
+
+for(let i=0;i<45;i++){
+ const a=rand(0,Math.PI*2);
+ const r=rand(30,410);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+
+ const hill=new THREE.Mesh(hillGeo,groundMat);
+ hill.position.set(x,-.4,z);
+ hill.scale.set(rand(12,30),rand(.5,1.2),rand(12,30));
+ hill.receiveShadow=true;
+ scene.add(hill);
+}
+
+// ==================================================
+// TÜRME UND RÄUME
+// ==================================================
 
 const towerPositions=[];
 
@@ -185,71 +297,41 @@ for(let i=0;i<3;i++){
  });
 }
 
-const stoneMat=mat(0x77766b);
-const darkStoneMat=mat(0x45483e);
-const floorMat=mat(0x777967);
-const roofMat=mat(0x55594c);
-const doorMat=mat(0x39291d);
-const towerLight=mat(0xd9c98a);
-
-function addWall(x1,z1,x2,z2,height=4,material=stoneMat){
- const dx=x2-x1;
- const dz=z2-z1;
- const length=Math.hypot(dx,dz);
-
- const mesh=new THREE.Mesh(
-  new THREE.BoxGeometry(length,height,.65),
-  material
- );
-
- mesh.position.set((x1+x2)/2,height/2,(z1+z2)/2);
- mesh.rotation.y=-Math.atan2(dz,dx);
- mesh.castShadow=true;
- mesh.receiveShadow=true;
- scene.add(mesh);
-
- // Wand als Kollisionslinie speichern
- buildingWalls.push({
-  x1,z1,x2,z2,r:.65
- });
-}
+const towerRoofMat=mat(0x464b42,.9);
+const floorMat=mat(0x77776b,.95);
+const towerLightMat=new THREE.MeshStandardMaterial({
+ color:0xffd79a,
+ emissive:0x7c4820,
+ emissiveIntensity:.5
+});
 
 function addTower(index,pos){
  const group=new THREE.Group();
  const angle=pos.angle;
 
- // Lokale Koordinaten:
- // Raum: 20 breit und 10 tief.
- // Eingangsturm: 5 breit und 5 tief.
- // Die Tür zeigt nach aussen.
-
- // Raum-Boden
- const roomFloor=new THREE.Mesh(
+ const floor=new THREE.Mesh(
   new THREE.BoxGeometry(20,.35,10),
   floorMat
  );
- roomFloor.position.set(0,-.2,0);
- roomFloor.receiveShadow=true;
- group.add(roomFloor);
+ floor.position.set(0,-.2,0);
+ floor.receiveShadow=true;
+ group.add(floor);
 
- // Eingangsbereich-Boden
- const towerFloor=new THREE.Mesh(
+ const entranceFloor=new THREE.Mesh(
   new THREE.BoxGeometry(5,.35,5),
   floorMat
  );
- towerFloor.position.set(0,-.2,7.5);
- towerFloor.receiveShadow=true;
- group.add(towerFloor);
+ entranceFloor.position.set(0,-.2,7.5);
+ entranceFloor.receiveShadow=true;
+ group.add(entranceFloor);
 
- // Raumwände: Hintere Wand und Seitenwände
- function localWall(x1,z1,x2,z2,h=4,m=stoneMat){
-  const dx=x2-x1;
-  const dz=z2-z1;
+ function localWall(x1,z1,x2,z2,h=4,material=stoneMat){
+  const dx=x2-x1,dz=z2-z1;
   const length=Math.hypot(dx,dz);
 
   const mesh=new THREE.Mesh(
    new THREE.BoxGeometry(length,h,.65),
-   m
+   material
   );
 
   mesh.position.set((x1+x2)/2,h/2,(z1+z2)/2);
@@ -266,130 +348,90 @@ function addTower(index,pos){
   buildingWalls.push({x1:wx1,z1:wz1,x2:wx2,z2:wz2,r:.55});
  }
 
- // Raum hinten und seitlich
+ // Raumwände
  localWall(-10,-5,10,-5);
  localWall(-10,-5,-10,5);
  localWall(10,-5,10,5);
-
- // Vorderwand mit einer Türöffnung in der Mitte
  localWall(-10,5,-1.3,5);
  localWall(1.3,5,10,5);
 
- // Turmseiten
- localWall(-2.5,5,-2.5,10,9,darkStoneMat);
- localWall(2.5,5,2.5,10,9,darkStoneMat);
+ // Turmwände mit offenem Eingang
+ localWall(-2.5,5,-2.5,10,9);
+ localWall(2.5,5,2.5,10,9);
+ localWall(-2.5,10,-1.2,10,9);
+ localWall(1.2,10,2.5,10,9);
 
- // Turm-Aussenwand mit Türöffnung
- localWall(-2.5,10,-1.2,10,9,darkStoneMat);
- localWall(1.2,10,2.5,10,9,darkStoneMat);
+ // Turmrahmen
+ for(const side of [-1,1]){
+  const pillar=new THREE.Mesh(
+   new THREE.BoxGeometry(.55,9,.7),
+   stoneMat
+  );
+  pillar.position.set(side*1.35,4.5,10);
+  pillar.castShadow=true;
+  group.add(pillar);
+ }
 
- // Turm und Raum optisch verbinden
- localWall(-2.5,5,-1.3,5,9,darkStoneMat);
- localWall(1.3,5,2.5,5,9,darkStoneMat);
-
- // Turmspitze / Dach
+ // Dach
  const roof=new THREE.Mesh(
   new THREE.ConeGeometry(4.1,3.5,4),
-  roofMat
+  towerRoofMat
  );
  roof.position.set(0,10.5,7.5);
  roof.rotation.y=Math.PI/4;
  roof.castShadow=true;
  group.add(roof);
 
- // Kleine Steine als dekorative Türrahmen
- for(const side of [-1,1]){
-  const pillar=new THREE.Mesh(
-   new THREE.BoxGeometry(.45,3.5,.7),
-   towerLight
-  );
-  pillar.position.set(side*1.35,1.75,10);
-  pillar.castShadow=true;
-  group.add(pillar);
- }
-
- // Fenster im Turm
- for(const side of [-1,1]){
-  const windowMesh=new THREE.Mesh(
-   new THREE.BoxGeometry(.12,1.5,1),
-   towerLight
-  );
-  windowMesh.position.set(side*2.55,6.5,7.5);
-  group.add(windowMesh);
- }
-
- // Raumbeleuchtung
- const light=new THREE.PointLight(0xffdca0,3,28);
+ // Innenbeleuchtung
+ const light=new THREE.PointLight(0xffc98b,35,24,2);
  light.position.set(0,3,0);
  group.add(light);
 
  const lamp=new THREE.Mesh(
-  new THREE.SphereGeometry(.3,10,8),
-  new THREE.MeshBasicMaterial({color:0xffe3a0})
+  new THREE.SphereGeometry(.22,12,10),
+  towerLightMat
  );
  lamp.position.set(0,3.5,0);
  group.add(lamp);
 
- // Gesamte Konstruktion drehen und positionieren
+ // Kleine Bodensteine
+ for(let i=0;i<25;i++){
+  const stone=new THREE.Mesh(
+   new THREE.DodecahedronGeometry(rand(.08,.2),0),
+   stoneMat
+  );
+  stone.position.set(rand(-9,9),.05,rand(-4,4));
+  stone.rotation.set(rand(0,2),rand(0,4),rand(0,2));
+  group.add(stone);
+ }
+
  group.rotation.y=-angle;
  group.position.set(pos.x,0,pos.z);
  scene.add(group);
 
- buildings.push({
-  x:pos.x,
-  z:pos.z,
-  angle,
-  index,
-  group
- });
+ buildings.push({x:pos.x,z:pos.z,angle,index,group});
 
  landmarks.push({
-  x:pos.x,
-  z:pos.z,
-  type:'tower',
-  number:index+1
+  x:pos.x,z:pos.z,type:'tower',number:index+1
  });
 }
 
 towerPositions.forEach((p,i)=>addTower(i,p));
 
-function nearTower(x,z,range=24){
+function nearTower(x,z,range=25){
  return towerPositions.some(p=>Math.hypot(x-p.x,z-p.z)<range);
 }
 
-// --------------------------------------------------
-// SANFTE HÜGEL
-// --------------------------------------------------
-
-const hillGeo=new THREE.SphereGeometry(1,24,12);
-
-for(let i=0;i<28;i++){
- const a=Math.random()*Math.PI*2;
- const r=35+Math.random()*390;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
-
- if(nearTower(x,z,28))continue;
-
- const hill=new THREE.Mesh(hillGeo,groundMat);
- hill.position.set(x,-.35,z);
- hill.scale.set(
-  12+Math.random()*22,
-  .8+Math.random()*1.5,
-  12+Math.random()*22
- );
- hill.receiveShadow=true;
- scene.add(hill);
-}
-
-// --------------------------------------------------
+// ==================================================
 // BÄUME
-// --------------------------------------------------
+// ==================================================
 
-const trunkMat=mat(0x493528);
-const leafMat=mat(0x527943);
-const leafGeo=new THREE.SphereGeometry(1,6,5);
+const leafMat=new THREE.MeshStandardMaterial({
+ color:0x496d3c,
+ roughness:1
+});
 
+const leafGeo=new THREE.IcosahedronGeometry(1,2);
 const leaves=new THREE.InstancedMesh(leafGeo,leafMat,18000);
 leaves.castShadow=true;
 
@@ -398,35 +440,40 @@ let leafCount=0;
 
 function tree(x,z,s){
  const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.25*s,.42*s,4.4*s,7),
-  trunkMat
+  new THREE.CylinderGeometry(.28*s,.48*s,5*s,10),
+  barkMat
  );
- trunk.position.set(x,2.2*s,z);
+
+ trunk.position.set(x,2.5*s,z);
  trunk.castShadow=true;
+ trunk.receiveShadow=true;
  scene.add(trunk);
 
- for(let b=0;b<4;b++){
-  const angle=b*Math.PI/2+Math.random();
+ // Äste
+ for(let b=0;b<5;b++){
+  const a=b*Math.PI*2/5+Math.random();
 
   const branch=new THREE.Mesh(
-   new THREE.CylinderGeometry(.07*s,.15*s,2.2*s,5),
-   trunkMat
+   new THREE.CylinderGeometry(.07*s,.17*s,2.8*s,7),
+   barkMat
   );
 
   branch.position.set(
-   x+Math.cos(angle)*.8*s,
-   3.1*s,
-   z+Math.sin(angle)*.8*s
+   x+Math.cos(a)*.8*s,
+   3.5*s,
+   z+Math.sin(a)*.8*s
   );
 
-  branch.rotation.z=-Math.cos(angle)*.6;
-  branch.rotation.x=Math.sin(angle)*.6;
+  branch.rotation.z=-Math.cos(a)*.6;
+  branch.rotation.x=Math.sin(a)*.6;
+  branch.castShadow=true;
   scene.add(branch);
  }
 
+ // Blätter als Instanzen
  for(let i=0;i<90;i++){
   const a=Math.random()*Math.PI*2;
-  const rr=Math.random()*3.7*s;
+  const rr=Math.random()*4*s;
 
   dummy.position.set(
    x+Math.cos(a)*rr,
@@ -440,8 +487,8 @@ function tree(x,z,s){
    Math.random()*2
   );
 
-  const v=(.3+Math.random()*.6)*s;
-  dummy.scale.set(v*1.4,v*.7,v);
+  const v=rand(.35,.85)*s;
+  dummy.scale.set(v*1.2,v,v);
   dummy.updateMatrix();
 
   if(leafCount<18000){
@@ -449,69 +496,124 @@ function tree(x,z,s){
   }
  }
 
- obstacles.push({x,z,r:1.15*s});
+ obstacles.push({x,z,r:1.2*s});
  landmarks.push({x,z,type:'tree'});
 }
 
 for(let i=0;i<160;i++){
  const a=Math.random()*Math.PI*2;
- const r=25+Math.random()*455;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
-
- if(nearTower(x,z,25))continue;
- tree(x,z,.65+Math.random()*.8);
+ const r=rand(25,455);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(!nearTower(x,z))tree(x,z,rand(.65,1.5));
 }
 
 leaves.count=leafCount;
 leaves.instanceMatrix.needsUpdate=true;
 scene.add(leaves);
 
-// --------------------------------------------------
+// ==================================================
 // FELSEN
-// --------------------------------------------------
+// ==================================================
 
-const rockMat=mat(0x77786c);
+const rockMat=new THREE.MeshStandardMaterial({
+ color:0x77786e,
+ roughness:.96
+});
 
-for(let i=0;i<115;i++){
+for(let i=0;i<140;i++){
  const a=Math.random()*Math.PI*2;
- const r=18+Math.random()*465;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
+ const r=rand(18,465);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z))continue;
 
- if(nearTower(x,z,25))continue;
-
- const s=.7+Math.random()*2.7;
+ const s=rand(.7,3.2);
 
  const rock=new THREE.Mesh(
-  new THREE.DodecahedronGeometry(s,1),
+  new THREE.DodecahedronGeometry(s,2),
   rockMat
  );
 
- rock.position.set(x,s*.6,z);
- rock.scale.y=.7;
- rock.rotation.set(Math.random(),Math.random()*4,Math.random());
+ rock.position.set(x,s*.55,z);
+ rock.scale.set(rand(.8,1.5),rand(.55,.9),rand(.8,1.5));
+ rock.rotation.set(rand(0,2),rand(0,6),rand(0,2));
  rock.castShadow=true;
  rock.receiveShadow=true;
  scene.add(rock);
 
- obstacles.push({x,z,r:s+.5});
+ obstacles.push({x,z,r:s+ .5});
  landmarks.push({x,z,type:'rock'});
 }
 
-// --------------------------------------------------
-// RUINEN
-// --------------------------------------------------
+// ==================================================
+// GRAS
+// ==================================================
 
-const ruinMat=mat(0x858273);
+const grassMat=new THREE.MeshStandardMaterial({
+ color:0x71884c,
+ roughness:1
+});
+
+const grass=new THREE.InstancedMesh(
+ new THREE.ConeGeometry(.13,1,4),
+ grassMat,
+ 3500
+);
+
+for(let i=0;i<3500;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=rand(12,470);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z))continue;
+
+ dummy.position.set(x,.35,z);
+ dummy.rotation.set(0,rand(0,6),rand(-.1,.1));
+ const s=rand(.3,1);
+ dummy.scale.set(s,s,s);
+ dummy.updateMatrix();
+ grass.setMatrixAt(i,dummy.matrix);
+}
+
+grass.instanceMatrix.needsUpdate=true;
+scene.add(grass);
+
+// ==================================================
+// PILZE UND RUINEN
+// ==================================================
+
+const mushroomStem=mat(0xd6cbb4);
+const mushroomCap=mat(0xa94e3c);
+
+for(let i=0;i<70;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=rand(20,450);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z))continue;
+
+ const s=rand(.4,1.05);
+
+ const stem=new THREE.Mesh(
+  new THREE.CylinderGeometry(.12*s,.17*s,.6*s,9),
+  mushroomStem
+ );
+ stem.position.set(x,.3*s,z);
+ scene.add(stem);
+
+ const cap=new THREE.Mesh(
+  new THREE.SphereGeometry(.4*s,12,10),
+  mushroomCap
+ );
+ cap.scale.y=.45;
+ cap.position.set(x,.65*s,z);
+ scene.add(cap);
+
+ landmarks.push({x,z,type:'mushroom'});
+}
 
 for(let i=0;i<9;i++){
  const a=i*Math.PI*2/9;
- const r=190+Math.random()*180;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
-
- if(nearTower(x,z,25))continue;
+ const r=rand(190,370);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z,30))continue;
 
  const group=new THREE.Group();
 
@@ -520,16 +622,12 @@ for(let i=0;i<9;i++){
 
   const pillar=new THREE.Mesh(
    new THREE.BoxGeometry(1.5,5.5,1.5),
-   ruinMat
+   stoneMat
   );
 
-  pillar.position.set(
-   Math.cos(an)*5,
-   2.75,
-   Math.sin(an)*5
-  );
-
+  pillar.position.set(Math.cos(an)*5,2.75,Math.sin(an)*5);
   pillar.castShadow=true;
+  pillar.receiveShadow=true;
   group.add(pillar);
 
   obstacles.push({
@@ -544,97 +642,44 @@ for(let i=0;i<9;i++){
  landmarks.push({x,z,type:'ruin'});
 }
 
-// --------------------------------------------------
-// GRAS
-// --------------------------------------------------
-
-const grass=new THREE.InstancedMesh(
- new THREE.ConeGeometry(.12,1,3),
- mat(0x718b4b),
- 2400
-);
-
-for(let i=0;i<2400;i++){
- const a=Math.random()*Math.PI*2;
- const r=12+Math.random()*470;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
-
- if(nearTower(x,z,25))continue;
-
- dummy.position.set(x,.35,z);
- dummy.rotation.set(0,Math.random()*6,0);
-
- const s=.3+Math.random()*.8;
- dummy.scale.set(s,s,s);
- dummy.updateMatrix();
- grass.setMatrixAt(i,dummy.matrix);
-}
-
-grass.instanceMatrix.needsUpdate=true;
-scene.add(grass);
-
-// --------------------------------------------------
-// PILZE
-// --------------------------------------------------
-
-const stemMat=mat(0xe3d9bd);
-const capMat=mat(0xa94e3c);
-
-for(let i=0;i<65;i++){
- const a=Math.random()*Math.PI*2;
- const r=20+Math.random()*450;
- const x=Math.cos(a)*r;
- const z=Math.sin(a)*r;
-
- if(nearTower(x,z,25))continue;
-
- const s=.4+Math.random()*.65;
-
- const stem=new THREE.Mesh(
-  new THREE.CylinderGeometry(.12*s,.17*s,.6*s,7),
-  stemMat
- );
- stem.position.set(x,.3*s,z);
- scene.add(stem);
-
- const cap=new THREE.Mesh(
-  new THREE.SphereGeometry(.4*s,8,6),
-  capMat
- );
- cap.scale.y=.45;
- cap.position.set(x,.65*s,z);
- scene.add(cap);
-
- landmarks.push({x,z,type:'mushroom'});
-}
-
-// --------------------------------------------------
+// ==================================================
 // WÜRMER
-// --------------------------------------------------
+// ==================================================
 
-const playerMat=mat(0xd6c65f,.55);
-const enemyMat=mat(0x3b9b55,.55);
-const eyeMat=mat(0x06140a);
+const playerMat=new THREE.MeshPhysicalMaterial({
+ color:0xd6c65f,
+ roughness:.28,
+ metalness:0,
+ clearcoat:.65,
+ clearcoatRoughness:.2
+});
+
+const enemyMat=new THREE.MeshPhysicalMaterial({
+ color:0x3b9b55,
+ roughness:.3,
+ clearcoat:.5
+});
+
+const eyeMat=mat(0x06140a,.2);
 
 function makeWorm(isEnemy=false){
  const group=new THREE.Group();
  const material=isEnemy?enemyMat:playerMat;
 
- // Kugelrunder Kopf ohne Oval-Verformung
  const head=new THREE.Mesh(
-  new THREE.SphereGeometry(isEnemy?.9:.76,24,20),
+  new THREE.SphereGeometry(isEnemy?.9:.76,32,24),
   material
  );
 
  head.position.y=.85;
  head.castShadow=true;
+ head.receiveShadow=true;
  group.add(head);
 
  if(isEnemy){
   for(const side of [-1,1]){
    const eye=new THREE.Mesh(
-    new THREE.SphereGeometry(.12,8,6),
+    new THREE.SphereGeometry(.12,12,10),
     eyeMat
    );
    eye.position.set(side*.4,1.15,.35);
@@ -648,20 +693,19 @@ function makeWorm(isEnemy=false){
   const radius=(isEnemy?.72:.62)-i*.022;
 
   const seg=new THREE.Mesh(
-   new THREE.SphereGeometry(radius,14,12),
+   new THREE.SphereGeometry(radius,20,16),
    material
   );
 
   seg.scale.y=.85;
   seg.castShadow=true;
+  seg.receiveShadow=true;
   scene.add(seg);
   segments.push(seg);
  }
 
  return {
-  group,
-  head,
-  segments,
+  group,head,segments,
   trail:[],
   distance:0,
   lastX:null,
@@ -697,35 +741,23 @@ function updateBody(w,dt){
 
  if(moved>=.12){
   w.distance+=moved;
-
-  w.trail.unshift({
-   x:p.x,
-   z:p.z,
-   d:w.distance
-  });
-
+  w.trail.unshift({x:p.x,z:p.z,d:w.distance});
   w.lastX=p.x;
   w.lastZ=p.z;
  }
 
- while(
-  w.trail.length>0 &&
-  w.distance-w.trail[w.trail.length-1].d>15
- ){
+ while(w.trail.length>0&&
+       w.distance-w.trail[w.trail.length-1].d>15){
   w.trail.pop();
  }
 
  for(let i=0;i<w.segments.length;i++){
   const targetD=w.distance-(i+1)*.95;
-
   let newer=w.trail[0];
   let older=w.trail[w.trail.length-1];
 
   for(let j=0;j<w.trail.length-1;j++){
-   if(
-    w.trail[j].d>=targetD &&
-    w.trail[j+1].d<=targetD
-   ){
+   if(w.trail[j].d>=targetD&&w.trail[j+1].d<=targetD){
     newer=w.trail[j];
     older=w.trail[j+1];
     break;
@@ -734,7 +766,6 @@ function updateBody(w,dt){
 
   const range=newer.d-older.d;
   const t=range>0?(newer.d-targetD)/range:0;
-
   const x=THREE.MathUtils.lerp(newer.x,older.x,t);
   const z=THREE.MathUtils.lerp(newer.z,older.z,t);
 
@@ -744,7 +775,6 @@ function updateBody(w,dt){
   );
  }
 
- // Der Kopf und der ganze Wurm zeigen in dieselbe Richtung
  w.group.rotation.y=-w.yaw;
 }
 
@@ -753,55 +783,37 @@ function removeWorm(w){
  for(const s of w.segments)scene.remove(s);
 }
 
-// --------------------------------------------------
+// ==================================================
 // KOLLISIONEN
-// --------------------------------------------------
+// ==================================================
 
 function distanceToSegment(px,pz,x1,z1,x2,z2){
- const dx=x2-x1;
- const dz=z2-z1;
+ const dx=x2-x1,dz=z2-z1;
  const len=dx*dx+dz*dz;
-
  if(len===0)return Math.hypot(px-x1,pz-z1);
 
- const t=THREE.MathUtils.clamp(
-  ((px-x1)*dx+(pz-z1)*dz)/len,
-  0,1
- );
-
- const x=x1+t*dx;
- const z=z1+t*dz;
-
- return Math.hypot(px-x,pz-z);
+ const t=clamp(((px-x1)*dx+(pz-z1)*dz)/len,0,1);
+ return Math.hypot(px-(x1+t*dx),pz-(z1+t*dz));
 }
 
 function collides(x,z,radius=.8){
  if(Math.hypot(x,z)>WORLD-5)return true;
 
  for(const o of obstacles){
-  const dx=x-o.x;
-  const dz=z-o.z;
+  const dx=x-o.x,dz=z-o.z;
   const min=radius+o.r;
-
   if(dx*dx+dz*dz<min*min)return true;
  }
 
- // Wände der drei Gebäude
  for(const w of buildingWalls){
-  if(
-   distanceToSegment(x,z,w.x1,w.z1,w.x2,w.z2)
-   <radius+w.r
-  ){
-   return true;
-  }
+  if(distanceToSegment(x,z,w.x1,w.z1,w.x2,w.z2)<radius+w.r)return true;
  }
 
  return false;
 }
 
 function moveWithCollision(obj,dx,dz,radius){
- const nx=obj.position.x+dx;
- const nz=obj.position.z+dz;
+ const nx=obj.position.x+dx,nz=obj.position.z+dz;
 
  if(!collides(nx,nz,radius)){
   obj.position.x=nx;
@@ -820,39 +832,25 @@ function moveWithCollision(obj,dx,dz,radius){
 
 function randomPoint(){
  const a=Math.random()*Math.PI*2;
- const r=18+Math.random()*460;
-
- return {
-  x:Math.cos(a)*r,
-  z:Math.sin(a)*r
- };
+ const r=rand(18,460);
+ return {x:Math.cos(a)*r,z:Math.sin(a)*r};
 }
 
 function safeEnemyPoint(){
  for(let i=0;i<1000;i++){
   const p=randomPoint();
-
   if(Math.hypot(p.x,p.z)<SAFE_RADIUS+2)continue;
   if(nearTower(p.x,p.z,20))continue;
-
-  if(
-   Math.hypot(
-    p.x-player.group.position.x,
-    p.z-player.group.position.z
-   )<18
-  )continue;
-
+  if(Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<18)continue;
   if(collides(p.x,p.z,1))continue;
-
   return p;
  }
-
  return {x:30,z:30};
 }
 
-// --------------------------------------------------
-// 50 GEGNER
-// --------------------------------------------------
+// ==================================================
+// GEGNER
+// ==================================================
 
 function spawnEnemy(){
  const p=safeEnemyPoint();
@@ -860,7 +858,7 @@ function spawnEnemy(){
 
  e.group.position.set(p.x,0,p.z);
  e.yaw=Math.random()*Math.PI*2;
- e.speed=3.2+Math.random()*1.5;
+ e.speed=rand(3.2,4.7);
  e.attackWait=Math.random()*4;
  e.dash=null;
 
@@ -870,21 +868,22 @@ function spawnEnemy(){
 
 for(let i=0;i<ENEMY_COUNT;i++)spawnEnemy();
 
-// --------------------------------------------------
+// ==================================================
 // HEIL-PELLETS
-// --------------------------------------------------
+// ==================================================
 
 const pelletMat=new THREE.MeshStandardMaterial({
  color:0xffe34e,
  emissive:0x997000,
- emissiveIntensity:1.4
+ emissiveIntensity:1.4,
+ roughness:.25
 });
 
 function addPellet(){
  const p=randomPoint();
 
  const mesh=new THREE.Mesh(
-  new THREE.SphereGeometry(.42,10,8),
+  new THREE.SphereGeometry(.42,16,12),
   pelletMat
  );
 
@@ -893,57 +892,40 @@ function addPellet(){
  scene.add(mesh);
 
  pellets.push({
-  mesh,
-  x:p.x,
-  z:p.z,
-  active:true,
-  respawn:0
+  mesh,x:p.x,z:p.z,
+  active:true,respawn:0
  });
 }
 
 for(let i=0;i<35;i++)addPellet();
 
-// --------------------------------------------------
+// ==================================================
 // ANGRIFF UND AUSWEICHROLLE
-// --------------------------------------------------
+// ==================================================
 
 function dashAttack(){
- if(
-  !started ||
-  gameOver ||
-  mapOpen ||
-  attackCooldown>0 ||
-  playerDash
- )return;
+ if(!started||gameOver||mapOpen||attackCooldown>0||playerDash)return;
 
  attackCooldown=1;
 
  playerDash={
   time:.38,
   dir:new THREE.Vector3(
-   Math.sin(player.yaw),
-   0,
-   -Math.cos(player.yaw)
+   Math.sin(player.yaw),0,-Math.cos(player.yaw)
   ),
   hit:new Set()
  };
 }
 
 function dodge(){
- if(
-  !started ||
-  gameOver ||
-  mapOpen ||
-  dodgeTime>0
- )return;
-
+ if(!started||gameOver||mapOpen||dodgeTime>0)return;
  dodgeTime=.35;
  invulnerable=.5;
 }
 
-// --------------------------------------------------
-// MAUS UND TASTATUR
-// --------------------------------------------------
+// ==================================================
+// STEUERUNG
+// ==================================================
 
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -965,19 +947,11 @@ window.addEventListener('mousemove',e=>{
   const dx=e.clientX-mouseStartX;
   const dy=e.clientY-mouseStartY;
 
-  if(Math.abs(dx)+Math.abs(dy)>4){
-   mouseDragged=true;
-  }
+  if(Math.abs(dx)+Math.abs(dy)>4)mouseDragged=true;
 
   if(mouseDragged){
    cameraYaw-=dx*.006;
-
-   cameraPitch=THREE.MathUtils.clamp(
-    cameraPitch+dy*.004,
-    .25,
-    1.15
-   );
-
+   cameraPitch=clamp(cameraPitch+dy*.004,.25,1.15);
    lastMouseMove=performance.now();
    mouseStartX=e.clientX;
    mouseStartY=e.clientY;
@@ -993,23 +967,15 @@ window.addEventListener('mouseup',e=>{
 });
 
 renderer.domElement.addEventListener('wheel',e=>{
- cameraDistance=THREE.MathUtils.clamp(
-  cameraDistance+e.deltaY*.025,
-  9,40
- );
+ cameraDistance=clamp(cameraDistance+e.deltaY*.025,9,40);
 });
 
 window.addEventListener('keydown',e=>{
  keys[e.key.toLowerCase()]=true;
 
- if(e.key.toLowerCase()==='e'&&started){
-  toggleMap();
- }
+ if(e.key.toLowerCase()==='e'&&started)toggleMap();
 
- if(
-  [' ','arrowup','arrowdown','arrowleft','arrowright']
-  .includes(e.key.toLowerCase())
- ){
+ if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())){
   e.preventDefault();
  }
 });
@@ -1018,9 +984,9 @@ window.addEventListener('keyup',e=>{
  keys[e.key.toLowerCase()]=false;
 });
 
-// --------------------------------------------------
+// ==================================================
 // KARTE
-// --------------------------------------------------
+// ==================================================
 
 const mapPanel=document.getElementById('mapPanel');
 const mapCanvas=document.getElementById('mapCanvas');
@@ -1028,26 +994,20 @@ const ctx=mapCanvas.getContext('2d');
 
 function resizeMap(){
  const d=Math.min(devicePixelRatio||1,2);
-
  mapCanvas.width=innerWidth*d;
  mapCanvas.height=innerHeight*d;
-
  ctx.setTransform(d,0,0,d,0,0);
-
  if(mapOpen)drawMap();
 }
 
 function drawMap(){
- const w=innerWidth;
- const h=innerHeight;
-
+ const w=innerWidth,h=innerHeight;
  ctx.clearRect(0,0,w,h);
  ctx.fillStyle='#17251b';
  ctx.fillRect(0,0,w,h);
 
  const scale=Math.min(w,h)*.43/WORLD*mapZoom;
- const cx=w/2+mapX;
- const cy=h/2+mapY;
+ const cx=w/2+mapX,cy=h/2+mapY;
 
  ctx.save();
  ctx.translate(cx,cy);
@@ -1057,8 +1017,7 @@ function drawMap(){
  ctx.arc(0,0,WORLD,0,Math.PI*2);
  ctx.fillStyle='#40583a';
  ctx.fill();
-
- ctx.strokeStyle='#91aaa0';
+ ctx.strokeStyle='#a6b7a1';
  ctx.lineWidth=4/scale;
  ctx.stroke();
 
@@ -1091,69 +1050,51 @@ function drawMap(){
   if(p.type==='tower'){
    ctx.fillStyle='#e7d69b';
    ctx.fillRect(p.x-9,p.z-9,18,18);
-
    ctx.strokeStyle='#fff2c2';
    ctx.lineWidth=2/scale;
    ctx.strokeRect(p.x-9,p.z-9,18,18);
   }
  }
 
- // Heil-Pellets
  for(const p of pellets){
   if(!p.active)continue;
-
   ctx.beginPath();
   ctx.fillStyle='#ffe44b';
   ctx.arc(p.x,p.z,3.5,0,Math.PI*2);
   ctx.fill();
  }
 
- // Sicherheitskreis
  ctx.beginPath();
  ctx.strokeStyle='#fff';
  ctx.lineWidth=2/scale;
  ctx.arc(0,0,SAFE_RADIUS,0,Math.PI*2);
  ctx.stroke();
 
- // Türme beschriften
  for(const b of buildings){
   ctx.save();
   ctx.scale(1,-1);
   ctx.fillStyle='#fff2c2';
   ctx.font=`${13/scale}px Arial`;
   ctx.textAlign='center';
-  ctx.fillText(
-   'TURM '+(b.index+1),
-   b.x*scale,
-   -b.z*scale-14
-  );
+  ctx.fillText('TURM '+(b.index+1),b.x*scale,-b.z*scale-14);
   ctx.restore();
  }
 
- // Spieler
  ctx.beginPath();
  ctx.fillStyle='#ffe66b';
- ctx.arc(
-  player.group.position.x,
-  player.group.position.z,
-  5,0,Math.PI*2
- );
+ ctx.arc(player.group.position.x,player.group.position.z,5,0,Math.PI*2);
  ctx.fill();
 
  ctx.restore();
 
  ctx.fillStyle='#fff';
  ctx.font='14px Arial';
- ctx.fillText(
-  'Gelb: Du und Heil-Pellets · Gold: Türme · Grün: Wald · Hell: Felsen und Ruinen',
-  20,h-25
- );
+ ctx.fillText('Gold: Türme · Gelb: Du und Heil-Pellets · Grün: Wald',20,h-25);
 }
 
 function toggleMap(){
  mapOpen=!mapOpen;
  mapPanel.style.display=mapOpen?'block':'none';
-
  if(mapOpen)drawMap();
 }
 
@@ -1173,30 +1114,23 @@ window.addEventListener('mousemove',e=>{
  if(mapDragging&&mapOpen){
   mapX+=e.clientX-mapLastX;
   mapY+=e.clientY-mapLastY;
-
   mapLastX=e.clientX;
   mapLastY=e.clientY;
-
   drawMap();
  }
 });
 
 mapCanvas.addEventListener('wheel',e=>{
  e.preventDefault();
-
- mapZoom=THREE.MathUtils.clamp(
-  mapZoom*(e.deltaY>0?.9:1.1),
-  .5,4
- );
-
+ mapZoom=clamp(mapZoom*(e.deltaY>0?.9:1.1),.5,4);
  drawMap();
 },{passive:false});
 
 resizeMap();
 
-// --------------------------------------------------
-// SPIEL STARTEN
-// --------------------------------------------------
+// ==================================================
+// SPIELSTART
+// ==================================================
 
 document.getElementById('startButton').onclick=()=>{
  document.getElementById('start').style.display='none';
@@ -1204,9 +1138,9 @@ document.getElementById('startButton').onclick=()=>{
  lastMouseMove=performance.now();
 };
 
-// --------------------------------------------------
+// ==================================================
 // SPIELERBEWEGUNG
-// --------------------------------------------------
+// ==================================================
 
 function updatePlayer(dt){
  attackCooldown=Math.max(0,attackCooldown-dt);
@@ -1227,7 +1161,7 @@ function updatePlayer(dt){
   player.yaw+=steering*1.5*dt;
  }
 
- // Sprint nur solange Shift gedrückt wird
+ // Shift nur solange gedrückt
  let speed=6.2;
 
  if(keys.shift&&sprintEnergy>0){
@@ -1246,15 +1180,10 @@ function updatePlayer(dt){
   );
 
   playerDash.time-=dt;
-
-  if(playerDash.time<=0){
-   playerDash=null;
-  }
+  if(playerDash.time<=0)playerDash=null;
  }else if(dodgeTime>0){
   const right=new THREE.Vector3(
-   Math.cos(player.yaw),
-   0,
-   Math.sin(player.yaw)
+   Math.cos(player.yaw),0,Math.sin(player.yaw)
   );
 
   moveWithCollision(
@@ -1277,22 +1206,16 @@ function updatePlayer(dt){
  }
 
  player.group.position.y=Math.sin(performance.now()*.006)*.05;
-
  updateBody(player,dt);
 
- document.getElementById('energy').style.width=
-  (sprintEnergy*100)+'%';
-
+ document.getElementById('energy').style.width=(sprintEnergy*100)+'%';
  document.getElementById('hearts').textContent=
-  Array.from(
-   {length:5},
-   (_,i)=>i<hearts?'♥':'♡'
-  ).join(' ');
+  Array.from({length:5},(_,i)=>i<hearts?'♥':'♡').join(' ');
 }
 
-// --------------------------------------------------
+// ==================================================
 // SCHADEN
-// --------------------------------------------------
+// ==================================================
 
 function damagePlayer(){
  if(invulnerable>0||gameOver)return;
@@ -1306,9 +1229,9 @@ function damagePlayer(){
  }
 }
 
-// --------------------------------------------------
-// GEGNER
-// --------------------------------------------------
+// ==================================================
+// GEGNER-KI
+// ==================================================
 
 function updateEnemies(dt){
  for(let i=enemies.length-1;i>=0;i--){
@@ -1321,26 +1244,13 @@ function updateEnemies(dt){
   e.attackWait-=dt;
 
   if(e.dash){
-   moveWithCollision(
-    e.group,
-    e.dash.x*13*dt,
-    e.dash.z*13*dt,
-    .95
-   );
-
+   moveWithCollision(e.group,e.dash.x*13*dt,e.dash.z*13*dt,.95);
    e.dash.time-=dt;
-
    if(e.dash.time<=0)e.dash=null;
   }else{
    const target=Math.atan2(dx,-dz);
-
    let diff=((target-e.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-
-   e.yaw+=THREE.MathUtils.clamp(
-    diff,
-    -2.2*dt,
-    2.2*dt
-   );
+   e.yaw+=clamp(diff,-2.2*dt,2.2*dt);
 
    if(dist<48&&dist>2.3){
     if(dist<13&&e.attackWait<=0){
@@ -1349,7 +1259,6 @@ function updateEnemies(dt){
       z:-Math.cos(e.yaw),
       time:.45
      };
-
      e.attackWait=3+Math.random()*2;
     }else{
      moveWithCollision(
@@ -1359,20 +1268,13 @@ function updateEnemies(dt){
       .95
      );
     }
-   }else if(Math.random()<.006){
-    e.yaw+=(Math.random()-.5)*2;
    }
   }
 
   e.group.rotation.y=-e.yaw;
 
-  // Gegnerkontakt kostet ein Herz.
-  // Während der eigenen Dash-Attacke kein Kontaktschaden.
-  if(dist<2.1&&!playerDash){
-   damagePlayer();
-  }
+  if(dist<2.1&&!playerDash)damagePlayer();
 
-  // Eigene Dash-Attacke kann Gegner treffen
   if(playerDash&&!playerDash.hit.has(e)){
    const d=Math.hypot(
     player.group.position.x-e.group.position.x,
@@ -1392,9 +1294,9 @@ function updateEnemies(dt){
  }
 }
 
-// --------------------------------------------------
+// ==================================================
 // HEIL-PELLETS
-// --------------------------------------------------
+// ==================================================
 
 function updatePellets(dt){
  for(const p of pellets){
@@ -1403,7 +1305,6 @@ function updatePellets(dt){
 
    if(p.respawn<=0){
     const q=randomPoint();
-
     p.x=q.x;
     p.z=q.z;
     p.mesh.position.set(q.x,.7,q.z);
@@ -1415,18 +1316,10 @@ function updatePellets(dt){
   }
 
   p.mesh.rotation.y+=dt*1.8;
+  p.mesh.position.y=.7+Math.sin(performance.now()*.003+p.x)*.15;
 
-  p.mesh.position.y=
-   .7+Math.sin(performance.now()*.003+p.x)*.15;
-
-  if(
-   Math.hypot(
-    player.group.position.x-p.x,
-    player.group.position.z-p.z
-   )<1.8
-  ){
+  if(Math.hypot(player.group.position.x-p.x,player.group.position.z-p.z)<1.8){
    if(hearts<5)hearts++;
-
    p.active=false;
    p.mesh.visible=false;
    p.respawn=15+Math.random()*20;
@@ -1434,14 +1327,13 @@ function updatePellets(dt){
  }
 }
 
-// --------------------------------------------------
+// ==================================================
 // KAMERA
-// --------------------------------------------------
+// ==================================================
 
 function updateCamera(dt){
  if(performance.now()-lastMouseMove>2000){
   const diff=((player.yaw-cameraYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-
   cameraYaw+=diff*Math.min(1,dt*2.2);
  }
 
@@ -1454,17 +1346,13 @@ function updateCamera(dt){
   target.z+Math.cos(cameraYaw)*horizontal
  );
 
- camera.position.lerp(
-  desired,
-  Math.min(1,dt*4)
- );
-
+ camera.position.lerp(desired,Math.min(1,dt*4));
  camera.lookAt(target.x,1,target.z);
 }
 
-// --------------------------------------------------
+// ==================================================
 // SPIELSCHLEIFE
-// --------------------------------------------------
+// ==================================================
 
 function animate(){
  requestAnimationFrame(animate);
@@ -1480,25 +1368,17 @@ function animate(){
 
  renderer.render(scene,camera);
 
- if(mapOpen&&Math.random()<.08){
-  drawMap();
- }
+ if(mapOpen&&Math.random()<.08)drawMap();
 }
 
 animate();
 
-// --------------------------------------------------
-// FENSTERGRÖSSE
-// --------------------------------------------------
-
 window.addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
-
  renderer.setSize(innerWidth,innerHeight);
  resizeMap();
 });
-
 </script>
 </body>
 </html>
