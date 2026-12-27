@@ -38,7 +38,7 @@ button{border:0;border-radius:8px;background:#e5d58d;color:#292719;padding:14px 
 
 <div id="questHud">Quests: <span id="questCount">0 / 3</span><br><span id="questLevel">Gegnerstufe 1</span></div>
 <div id="bossHud"><div id="bossFill"></div></div>
-<div id="hint">W vorwärts · S rückwärts · A links · D rechts · Linksklick Angriff · Rechtsklick Rolle · Shift Sprint · E Karte · F Portal · Leertaste Springen (Quests)</div>
+<div id="hint">W vorwärts · S rückwärts · A links · D rechts · Linksklick Angriff · Rechtsklick Rolle · Shift Sprint · E Karte · F Portal · Leertaste Springen</div>
 
 <div id="start" class="overlay">
  <h1>WORM ESCAPE</h1>
@@ -74,9 +74,11 @@ const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,2000);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.physicallyCorrectLights=true;
+renderer.useLegacyLights=false;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -84,10 +86,10 @@ document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xd9e6e5,0x3a4530,1.65));
 
-const sun=new THREE.DirectionalLight(0xffe8c8,3.2);
+const sun=new THREE.DirectionalLight(0xffe8c8,3.6);
 sun.position.set(-130,190,110);
 sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096);
+sun.shadow.mapSize.set(3072,3072);
 sun.shadow.camera.left=-220;
 sun.shadow.camera.right=220;
 sun.shadow.camera.top=220;
@@ -96,12 +98,12 @@ sun.shadow.bias=-.00015;
 sun.shadow.normalBias=.025;
 scene.add(sun);
 
-const fill=new THREE.DirectionalLight(0xb8d4e3,.65);
+const fill=new THREE.DirectionalLight(0xb8d4e3,.85);
 fill.position.set(120,75,-100);
 scene.add(fill);
 
 const WORLD=700;
-const ENEMY_COUNT=105;
+const ENEMY_COUNT=125;
 const clock=new THREE.Clock();
 const keys={};
 const obstacles=[];
@@ -117,7 +119,7 @@ let questMode=false,bossMode=false,activeQuest=-1;
 let questsDone=[false,false,false];
 try{questsDone=JSON.parse(localStorage.getItem('wormEscapeQuests')||'[false,false,false]')}catch(e){}
 let enemyStage=questsDone.filter(Boolean).length;
-let boss=null,summitPortal=null,questArena=[],questPlatforms=[],questStartPoint=null;
+let boss=null,summitPortal=null,questArena=[],questPlatforms=[],questStartPoint=null,questSolids=[],questHazards=[],questHazardCooldown=0;
 let hearts=5,energy=1;
 let attackCooldown=0,invulnerable=0,dodgeTime=0;
 let playerDash=null;
@@ -150,7 +152,7 @@ function texture(type,size=1024){
  g.fillStyle=colors[0];
  g.fillRect(0,0,size,size);
 
- for(let i=0;i<45000;i++){
+ for(let i=0;i<65000;i++){
   g.fillStyle=colors[Math.floor(Math.random()*colors.length)];
   g.globalAlpha=rand(.08,.38);
   const x=Math.random()*size,y=Math.random()*size;
@@ -550,46 +552,58 @@ const towerGlow=new THREE.MeshStandardMaterial({color:0xffd79a,emissive:0x9d5623
 
 function makeTower(index,x,z,angle){
  const g=new THREE.Group();
- const radius=11,height=24,segments=32,doorAngle=Math.PI/2;
- // Runde Steinmauer mit einem breiten Eingang
+ const radius=11,height=24,segments=64,doorAngle=0;
+ // Lokale +X-Seite zeigt nach aussen: hier bleibt der Eingang frei.
  for(let i=0;i<segments;i++){
   const a=i/segments*Math.PI*2;
-  let delta=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
-  if(Math.abs(delta)<.34)continue;
-  const block=new THREE.Mesh(new THREE.BoxGeometry(2.35,height,2.8),towerStone);
+  const delta=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
+  if(Math.abs(delta)<.52)continue;
+  const block=new THREE.Mesh(new THREE.BoxGeometry(1.35,height,2.5),towerStone);
   block.position.set(Math.cos(a)*radius,height/2,Math.sin(a)*radius);
-  block.rotation.y=-a;block.castShadow=true;block.receiveShadow=true;g.add(block);
+  block.rotation.y=-a;
+  block.castShadow=true;block.receiveShadow=true;g.add(block);
  }
- const floor=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,1,40),towerStone);
- floor.position.y=-.5;floor.receiveShadow=true;g.add(floor);
- const roofRing=new THREE.Mesh(new THREE.TorusGeometry(radius+1,.9,10,48),towerStone);
+ const floor=new THREE.Mesh(new THREE.CylinderGeometry(radius-.2,radius-.2,.8,64),towerStone);
+ floor.position.y=-.4;floor.receiveShadow=true;g.add(floor);
+ const roofRing=new THREE.Mesh(new THREE.TorusGeometry(radius+1,.85,12,64),towerStone);
  roofRing.position.y=height;g.add(roofRing);
  const roof=new THREE.Mesh(new THREE.ConeGeometry(radius+2,7,32),towerRoof);
  roof.position.y=height+4;roof.castShadow=true;g.add(roof);
- for(let i=0;i<16;i++){
-  const a=i/16*Math.PI*2;
-  const crenel=new THREE.Mesh(new THREE.BoxGeometry(2.2,3,2.2),towerStone);
+ for(let i=0;i<20;i++){
+  const a=i/20*Math.PI*2;
+  const crenel=new THREE.Mesh(new THREE.BoxGeometry(1.8,3,1.8),towerStone);
   crenel.position.set(Math.cos(a)*(radius+1),height+1.2,Math.sin(a)*(radius+1));
   crenel.castShadow=true;g.add(crenel);
  }
- const light=new THREE.PointLight(0xffc68b,45,38,2);light.position.set(0,6,0);g.add(light);
- const portal=new THREE.Mesh(new THREE.TorusGeometry(4.1,.55,14,48),new THREE.MeshStandardMaterial({color:0x55dfff,emissive:0x1686a9,emissiveIntensity:2}));
- portal.position.set(0,5,0);g.add(portal);
- const portalFace=new THREE.Mesh(new THREE.CircleGeometry(3.65,48),new THREE.MeshBasicMaterial({color:0x174f76,transparent:true,opacity:.72,side:THREE.DoubleSide}));
- portalFace.position.set(0,5,-.12);g.add(portalFace);
+ // Portal steht hinten im Turm und blickt zum Eingang.
+ const portalMat=new THREE.MeshStandardMaterial({color:0x55dfff,emissive:0x1686a9,emissiveIntensity:2.4,metalness:.25,roughness:.2});
+ const portal=new THREE.Mesh(new THREE.TorusGeometry(4.1,.55,18,64),portalMat);
+ portal.position.set(-6.1,5,0);portal.rotation.y=Math.PI/2;g.add(portal);
+ const portalFace=new THREE.Mesh(new THREE.CircleGeometry(3.65,64),new THREE.MeshBasicMaterial({color:0x174f76,transparent:true,opacity:.78,side:THREE.DoubleSide}));
+ portalFace.position.set(-6.08,5,0);portalFace.rotation.y=Math.PI/2;g.add(portalFace);
+ const light=new THREE.PointLight(0x55dfff,65,36,2);light.position.set(-5.5,6,0);g.add(light);
+ const innerLight=new THREE.PointLight(0xffc68b,22,24,2);innerLight.position.set(2,5,0);g.add(innerLight);
+ // Türpfosten und Sturz, ohne den Durchgang zu blockieren.
+ for(const side of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(1.1,10,1.1),towerRoof);
+  post.position.set(0,5,side*4.8);post.castShadow=true;g.add(post);
+ }
+ const lintel=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,10.4),towerStone);
+ lintel.position.set(0,10,0);g.add(lintel);
  g.position.set(x,0,z);g.rotation.y=-angle;scene.add(g);
- // Kollision entlang des runden Turms; Eingang bleibt offen
+ // Kollisionssegmente folgen exakt dem Ring; im Türbogen gibt es keine unsichtbare Wand.
  for(let i=0;i<segments;i++){
-  const a=i/segments*Math.PI*2;
-  let delta=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
-  if(Math.abs(delta)<.34)continue;
-  const next=(i+1)/segments*Math.PI*2;
+  const a=i/segments*Math.PI*2,next=(i+1)/segments*Math.PI*2;
+  const d1=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
+  const d2=Math.atan2(Math.sin(next-doorAngle),Math.cos(next-doorAngle));
+  if(Math.abs(d1)<.55||Math.abs(d2)<.55)continue;
   const lx=Math.cos(a)*radius,lz=Math.sin(a)*radius;
   const nx=Math.cos(next)*radius,nz=Math.sin(next)*radius;
   const c=Math.cos(angle),ss=Math.sin(angle);
-  walls.push({x1:x+lx*c+lz*ss,z1:z-lx*ss+lz*c,x2:x+nx*c+nz*ss,z2:z-nx*ss+nz*c,r:.75});
+  walls.push({x1:x+lx*c+lz*ss,z1:z-lx*ss+lz*c,x2:x+nx*c+nz*ss,z2:z-nx*ss+lz*c,r:.7});
  }
- towers.push({x,z,angle,index,portal});
+ const portalWorld=new THREE.Vector3(-6.1,5,0);g.localToWorld(portalWorld);
+ towers.push({x,z,angle,index,portal,portalX:portalWorld.x,portalZ:portalWorld.z});
  landmarks.push({x,z,type:'tower'});
 }
 for(let i=0;i<3;i++){
@@ -603,7 +617,7 @@ for(let i=0;i<3;i++){
 
 const leafMat=new THREE.MeshStandardMaterial({color:0x426a3b,roughness:1});
 const leafGeo=new THREE.IcosahedronGeometry(1,2);
-const leafInstances=new THREE.InstancedMesh(leafGeo,leafMat,22000);
+const leafInstances=new THREE.InstancedMesh(leafGeo,leafMat,26000);
 leafInstances.castShadow=true;
 const dummy=new THREE.Object3D();
 let leafCount=0;
@@ -654,7 +668,7 @@ function nearTower(x,z,r=30){
  return towers.some(t=>Math.hypot(x-t.x,z-t.z)<r);
 }
 
-for(let i=0;i<190;i++){
+for(let i=0;i<230;i++){
  const a=rand(0,Math.PI*2),r=rand(38,470);
  const x=Math.cos(a)*r,z=Math.sin(a)*r;
  if(nearTower(x,z)||Math.hypot(x,z)<45)continue;
@@ -685,9 +699,9 @@ for(let i=0;i<190;i++){
 }
 
 const grassMat=new THREE.MeshStandardMaterial({color:0x778a4c,roughness:1});
-const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,1,5),grassMat,6500);
+const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,1,5),grassMat,9500);
 
-for(let i=0;i<6500;i++){
+for(let i=0;i<9500;i++){
  const a=rand(0,Math.PI*2),r=rand(35,480);
  const x=Math.cos(a)*r,z=Math.sin(a)*r;
  if(nearTower(x,z)||Math.hypot(x,z)<35)continue;
@@ -755,7 +769,11 @@ function segmentDistance(px,pz,x1,z1,x2,z2){
 }
 
 function collides(x,z,r=.8){
- if(questMode||bossMode)return false;
+ if(questMode){
+  for(const o of questSolids){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(r+o.r)*(r+o.r))return true;}
+  return false;
+ }
+ if(bossMode)return false;
  if(Math.hypot(x,z)>WORLD-5)return true;
  for(const o of obstacles){
   const dx=x-o.x,dz=z-o.z;
@@ -1011,7 +1029,7 @@ function updateEnemies(dt){
    }
   }
   e.group.rotation.y=-e.yaw;
-  if(dist<2.1&&!playerDash)damagePlayer();
+  if(dist<2.1&&!playerDash)damagePlayer(enemyStage===0?1:(enemyStage===1?2:(enemyStage===2?2:3)));
   if(playerDash&&!playerDash.hit.has(e)){
    const d=Math.hypot(player.group.position.x-e.group.position.x,player.group.position.z-e.group.position.z);
    if(d<3){playerDash.hit.add(e);e.hp--;if(e.hp<=0)removeWorm(e);}
@@ -1053,48 +1071,110 @@ function updatePellets(dt){
 // =====================================================
 // DREI TURM-QUESTS UND FINALE BOSSARENA
 // =====================================================
-
 const questMaterial=new THREE.MeshStandardMaterial({color:0x8b9b9b,roughness:.72});
 const questGold=new THREE.MeshStandardMaterial({color:0xe5c86b,emissive:0x9b681c,emissiveIntensity:1.2});
 let questGoal=null,questJump=0,questVelocity=0;
 function jumpPlayer(){if(questJump<=0){questVelocity=17;questJump=.01;}}
-function clearQuestArena(){for(const o of questArena)scene.remove(o);questArena=[];questPlatforms=[];questGoal=null;}
+function clearQuestArena(){
+ for(const o of questArena)scene.remove(o);
+ questArena=[];questPlatforms=[];questSolids=[];questHazards=[];questGoal=null;questHazardCooldown=0;
+}
 function arenaAdd(o){scene.add(o);questArena.push(o);return o;}
-function showQuestMessage(t){const old=document.getElementById('questToast');if(old)old.remove();const d=document.createElement('div');d.id='questToast';d.textContent=t;d.style.cssText='position:fixed;top:23%;left:50%;transform:translateX(-50%);z-index:9;background:#101aeb;padding:16px 24px;border:1px solid #e5d58d;border-radius:12px;font-size:20px;text-align:center;text-shadow:0 2px 5px #000';document.body.appendChild(d);setTimeout(()=>d.remove(),3500);}
+function showQuestMessage(t){const old=document.getElementById('questToast');if(old)old.remove();const d=document.createElement('div');d.id='questToast';d.textContent=t;d.style.cssText='position:fixed;top:23%;left:50%;transform:translateX(-50%);z-index:9;background:#101aebdd;padding:16px 24px;border:1px solid #e5d58d;border-radius:12px;font-size:20px;text-align:center;text-shadow:0 2px 5px #000;max-width:85vw';document.body.appendChild(d);setTimeout(()=>d.remove(),4200);}
 function makeQuestPortal(x,z,color=0x4bdcff){
- const ring=new THREE.Mesh(new THREE.TorusGeometry(5,.7,14,48),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.8}));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(5,.7,16,64),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:2.2,metalness:.2,roughness:.2}));
  ring.position.set(x,5,z);arenaAdd(ring);
- const glow=new THREE.PointLight(color,55,40);glow.position.set(x,5,z);arenaAdd(glow);
+ const glow=new THREE.PointLight(color,75,48);glow.position.set(x,5,z);arenaAdd(glow);
  return ring;
+}
+function addQuestRock(x,z,r=6,h=13){
+ const rock=arenaAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(r,2),rockMat));
+ rock.position.set(x,h*.43,z);rock.scale.y=h/(r*2);rock.castShadow=true;rock.receiveShadow=true;
+ questSolids.push({x,z,r:r*.78});
+ return rock;
+}
+function addQuestHazard(x,z,r=5){
+ const ring=arenaAdd(new THREE.Mesh(new THREE.TorusGeometry(r,.35,10,48),new THREE.MeshStandardMaterial({color:0xff3a25,emissive:0xa51b0b,emissiveIntensity:2.5})));
+ ring.rotation.x=Math.PI/2;ring.position.set(x,.25,z);
+ const light=arenaAdd(new THREE.PointLight(0xff321d,22,18));light.position.set(x,1,z);
+ questHazards.push({x,z,r,cooldown:0,ring,phase:Math.random()*6});
 }
 function startQuest(index){
  clearQuestArena();questMode=true;bossMode=false;activeQuest=index;
- const baseX=1100+index*260,baseZ=1000;
- player.group.position.set(baseX,index===0?1:0,baseZ+28);questStartPoint={x:baseX,z:baseZ+28};questVelocity=0;questJump=0;player.yaw=0;player.trail=[];player.lastX=null;
- if(index!==0){const floor=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(135,135,2,64),new THREE.MeshStandardMaterial({color:index===1?0x353d39:0x59634f,roughness:1})));floor.position.set(baseX,-1,baseZ);}
- else {const startPad=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(18,2,16),questMaterial));startPad.position.set(baseX,0,baseZ+29);questPlatforms.push(startPad);}
- for(let i=0;i<32;i++){const a=i/32*Math.PI*2;const rock=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.7,12,8),towerStone));rock.position.set(baseX+Math.cos(a)*132,6,baseZ+Math.sin(a)*132);}
- if(index===0){
-  showQuestMessage('QUEST 1 – HIMMELSPARKOUR: Springe über die Plattformen bis zum Portal!');
-  for(let i=0;i<9;i++){const p=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(13,2,11),questMaterial));p.position.set(baseX+Math.sin(i*.8)*17,1+i*.4,baseZ+15-i*12);questPlatforms.push(p);}
-  questGoal={x:baseX,z:baseZ-100};
- }else if(index===1){
-  showQuestMessage('QUEST 2 – VERGESSENE HÖHLE: Finde den Weg durch die Felsen zum Ausgang!');
-  for(let i=0;i<18;i++){const side=i%2?1:-1;const rock=arenaAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(7+Math.random()*4,1),rockMat));rock.position.set(baseX+side*(18+(i%3)*7),5,baseZ-12-i*8);rock.scale.y=1.5;}
-  questGoal={x:baseX,z:baseZ-105};
- }else{
-  showQuestMessage('QUEST 3 – ALTER TEMPEL: Weiche den Hindernissen aus und erreiche das Relikt!');
-  for(let i=0;i<9;i++){const b=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(20,2,3),towerStone));b.position.set(baseX+(i%2?13:-13),2,baseZ-10-i*11);}
-  questGoal={x:baseX,z:baseZ-110};
+ const baseX=1100+index*300,baseZ=1000;
+ player.group.position.set(baseX,index===0?1:0,baseZ+58);
+ questStartPoint={x:baseX,z:baseZ+58};questVelocity=0;questJump=0;player.yaw=0;player.trail=[];player.lastX=null;
+ const floorColor=index===1?0x252d2a:(index===2?0x49463a:0x53606a);
+ const floor=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(145,145,2,96),new THREE.MeshStandardMaterial({color:floorColor,roughness:.95})));floor.position.set(baseX,-1,baseZ);floor.receiveShadow=true;
+ for(let i=0;i<48;i++){
+  const a=i/48*Math.PI*2;
+  const pillar=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(1.4,2.2,rand(10,18),8),towerStone));
+  pillar.position.set(baseX+Math.cos(a)*137,7,baseZ+Math.sin(a)*137);pillar.castShadow=true;
  }
- const goal=makeQuestPortal(questGoal.x,questGoal.z,0x7dff9a);goal.position.y=5;
+ if(index===0){
+  showQuestMessage('QUEST 1 – HIMMELSPARKOUR: 14 schmale Plattformen. Jeder Sprung muss sitzen!');
+  const startPad=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(15,2,14),questMaterial));startPad.position.set(baseX,0,baseZ+57);questPlatforms.push(startPad);
+  for(let i=0;i<14;i++){
+   const x=baseX+Math.sin(i*.92)*13;
+   const z=baseZ+43-i*10.5;
+   const y=1+i*.48;
+   const p=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(7.5,1.5,7.5),questMaterial));
+   p.position.set(x,y,z);p.castShadow=true;p.receiveShadow=true;questPlatforms.push(p);
+   const crystal=arenaAdd(new THREE.Mesh(new THREE.OctahedronGeometry(.8),questGold));crystal.position.set(x,y+2,z);
+  }
+  questGoal={x:baseX+Math.sin(13*.92)*13,z:baseZ+43-13*10.5};
+ }else if(index===1){
+  showQuestMessage('QUEST 2 – VERGESSENE HÖHLE: Durchquere das Felsenlabyrinth. Falsche Wege kosten Zeit!');
+  // Versetzte Felswände erzwingen einen engen Schlangenweg.
+  for(let row=0;row<9;row++){
+   const z=baseZ+43-row*14;
+   const gapSide=(row%2===0)?1:-1;
+   for(let col=0;col<5;col++){
+    const x=baseX-30+col*15;
+    if((gapSide===1&&col===4)||(gapSide===-1&&col===0))continue;
+    addQuestRock(x,z,5.2+((row+col)%2)*1.1,12+((row*col)%5));
+   }
+   if(row%2===1)addQuestHazard(baseX+22,z-6,4.2);
+   else addQuestHazard(baseX-22,z-6,4.2);
+  }
+  questGoal={x:baseX,z:baseZ-82};
+ }else{
+  showQuestMessage('QUEST 3 – ALTER TEMPEL: Überlebe den Fallenparcours und erreiche das Relikt!');
+  // Tempelgang mit Säulen, versetzten Sperren und aktiven Fallen.
+  for(let row=0;row<10;row++){
+   const z=baseZ+43-row*12;
+   const side=row%2===0?-1:1;
+   addQuestRock(baseX+side*19,z,4.7,15);
+   addQuestRock(baseX-side*25,z-5,3.8,11);
+   const bar=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(27,.9,1.1),new THREE.MeshStandardMaterial({color:0x8f3c28,emissive:0x4b1008,emissiveIntensity:.8,metalness:.55,roughness:.35})));
+   bar.position.set(baseX,1.2,z-6);bar.castShadow=true;
+   questHazards.push({x:baseX,z:z-6,r:8.5,cooldown:0,ring:bar,phase:row*.7,bar:true});
+  }
+  questGoal={x:baseX,z:baseZ-83};
+ }
+ const goal=makeQuestPortal(questGoal.x,questGoal.z,0x7dff9a);goal.position.y=index===0?13:5;
+}
+function updateQuestHazards(dt){
+ questHazardCooldown=Math.max(0,questHazardCooldown-dt);
+ for(const h of questHazards){
+  h.phase+=dt*2.2;
+  if(h.bar){h.ring.rotation.y=Math.sin(h.phase)*.8;h.ring.position.y=1.2+Math.abs(Math.sin(h.phase*1.4))*1.2;}
+  else {h.ring.material.emissiveIntensity=1.4+Math.sin(h.phase*2)*1.1;}
+  h.cooldown=Math.max(0,h.cooldown-dt);
+  const d=Math.hypot(player.group.position.x-h.x,player.group.position.z-h.z);
+  if(d<h.r&&h.cooldown<=0&&questHazardCooldown<=0){
+   damagePlayer(1);h.cooldown=2.3;questHazardCooldown=1.1;
+   player.group.position.set(questStartPoint.x,activeQuest===0?1:0,questStartPoint.z);questVelocity=0;questJump=0;player.trail=[];player.lastX=null;
+   showQuestMessage('FALLE! Du wurdest zum Start zurückgesetzt.');
+  }
+ }
 }
 function completeQuest(){
  if(activeQuest<0)return;
  questsDone[activeQuest]=true;localStorage.setItem('wormEscapeQuests',JSON.stringify(questsDone));
  enemyStage=questsDone.filter(Boolean).length;
  const colors=[0x3c9755,0xd8792e,0xc83b35,0x651d24];
- for(const e of enemies){if(!e.dying){e.hp=enemyStage+1;e.maxHp=e.hp;e.speed=rand(3.2,5)*(1+enemyStage*.22);e.head.material.color.setHex(colors[Math.min(enemyStage,3)]);e.segments.forEach(seg=>seg.material.color.setHex(colors[Math.min(enemyStage,3)]));}}
+ for(const e of enemies){if(!e.dying){e.hp=enemyStage+1;e.maxHp=e.hp;e.speed=rand(3.2,5)*(1+enemyStage*.26);e.head.material.color.setHex(colors[Math.min(enemyStage,3)]);e.segments.forEach(seg=>seg.material.color.setHex(colors[Math.min(enemyStage,3)]));}}
  clearQuestArena();questMode=false;activeQuest=-1;player.group.position.set(0,0,0);player.yaw=0;player.trail=[];player.lastX=null;
  updateQuestHud();showQuestMessage('QUEST ABGESCHLOSSEN! Die Gegner sind stärker und schneller geworden.');
  if(questsDone.every(Boolean))createSummitPortal();
@@ -1110,9 +1190,14 @@ function createSummitPortal(){
  showQuestMessage('DAS GIPFELPORTAL IST ERSCHIENEN!');
 }
 function interactPortal(){
- if(questMode){if(questGoal&&Math.hypot(player.group.position.x-questGoal.x,player.group.position.z-questGoal.z)<17)completeQuest();return;}
+ if(questMode){if(questGoal&&Math.hypot(player.group.position.x-questGoal.x,player.group.position.z-questGoal.z)<7)completeQuest();return;}
  if(bossMode)return;
- for(const t of towers){if(Math.hypot(player.group.position.x-t.x,player.group.position.z-t.z)<24){startQuest(t.index);return;}}
+ for(const t of towers){
+  const dx=player.group.position.x-t.x,dz=player.group.position.z-t.z;
+  const c=Math.cos(t.angle),ss=Math.sin(t.angle);
+  const lx=dx*c-dz*ss,lz=dx*ss+dz*c;
+  if(Math.hypot(player.group.position.x-t.portalX,player.group.position.z-t.portalZ)<5.5&&lx<0){startQuest(t.index);return;}
+ }
  if(questsDone.every(Boolean)&&Math.hypot(player.group.position.x,player.group.position.z+18)<18){startBossFight();return;}
 }
 function startBossFight(){
@@ -1125,13 +1210,13 @@ function startBossFight(){
 function updateBoss(dt){
  if(!boss)return;
  const dx=player.group.position.x-boss.group.position.x,dz=player.group.position.z-boss.group.position.z,dist=Math.hypot(dx,dz);
- const phase=boss.hp<30?3:(boss.hp<65?2:1);const speed=3+phase*1.8;
+ const phase=boss.hp<30?3:(boss.hp<65?2:1);const speed=3.8+phase*2.1;
  const target=Math.atan2(dx,-dz);let diff=((target-boss.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;boss.yaw+=clamp(diff,-1.5*dt,1.5*dt);
  if(dist>14){boss.group.position.x+=Math.sin(boss.yaw)*speed*dt;boss.group.position.z-=Math.cos(boss.yaw)*speed*dt;}
  updateBody(boss,dt);
  boss.attackTimer=(boss.attackTimer||0)-dt;
- if(dist<17&&boss.attackTimer<=0){damagePlayer();boss.attackTimer=phase===3?1.2:2.2;}
- if(playerDash&&dist<24&&!playerDash.hitBoss){playerDash.hitBoss=true;boss.hp-=10;document.getElementById('bossFill').style.width=Math.max(0,boss.hp)+'%';}
+ if(dist<19&&boss.attackTimer<=0){damagePlayer(phase===3?2:1);boss.attackTimer=phase===3?1.05:(phase===2?1.55:2.1);}
+ if(playerDash&&dist<24&&!playerDash.hitBoss){playerDash.hitBoss=true;boss.hp-=8;document.getElementById('bossFill').style.width=Math.max(0,boss.hp)+'%';}
  if(boss.hp<=0){removeWormNow(boss);boss=null;bossMode=false;started=false;document.getElementById('bossHud').style.display='none';document.getElementById('start').style.display='flex';document.querySelector('#start h1').textContent='SIEG!';document.querySelector('#start p').textContent='Du hast den Urwurm besiegt und WORM ESCAPE abgeschlossen!';document.getElementById('startButton').textContent='NOCHMAL SPIELEN';document.getElementById('startButton').onclick=()=>location.reload();}
 }
 updateQuestHud();
@@ -1302,7 +1387,7 @@ function animate(){
    }
    if(activeQuest!==0&&player.group.position.y<0){player.group.position.y=0;questVelocity=0;questJump=0;}
    if(activeQuest===0&&player.group.position.y< -5){player.group.position.set(questStartPoint.x,1,questStartPoint.z);questVelocity=0;questJump=0;showQuestMessage('Du bist heruntergefallen – versuche den Parkour erneut!');}
-   if(questGoal&&Math.hypot(player.group.position.x-questGoal.x,player.group.position.z-questGoal.z)<10)completeQuest();
+   updateQuestHazards(dt);
   }
   if(bossMode){
    player.group.position.y=Math.max(0,player.group.position.y);
