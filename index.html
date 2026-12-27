@@ -3,615 +3,1325 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WORM ESCAPE</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#101711;font-family:Arial;color:white}
 canvas{display:block}
-#hud{position:fixed;top:15px;left:15px;z-index:5;font-size:17px;text-shadow:0 2px 5px #000}
-#help{position:fixed;bottom:15px;left:15px;z-index:5;background:#101a14c9;padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.7}
-#message{position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:6;font-size:22px;text-align:center;text-shadow:0 2px 8px #000;pointer-events:none}
-#overlay{position:fixed;inset:0;background:radial-gradient(#263b2c,#080d0a);z-index:10;display:flex;align-items:center;justify-content:center;text-align:center}
-.panel{max-width:650px;padding:35px;background:#17251deF;border:1px solid #78927b;border-radius:20px;box-shadow:0 15px 60px #000}
-h1{font-size:55px;letter-spacing:5px;margin:0 0 10px;color:#e7d89a}
-button{background:#d2b66d;border:0;border-radius:9px;padding:14px 28px;font-size:18px;font-weight:bold;cursor:pointer}
-#map{display:none;position:fixed;inset:0;background:#101810ed;z-index:8}
-#map canvas{width:100%;height:100%}
-#bossbar{position:fixed;top:15px;left:50%;transform:translateX(-50%);width:min(500px,70vw);height:17px;background:#251c1c;border:2px solid #ddd;border-radius:10px;display:none;overflow:hidden;z-index:5}
-#bossfill{height:100%;width:100%;background:#4cae43}
+#hud{position:fixed;top:16px;left:18px;z-index:3;text-shadow:0 2px 6px #000;font-weight:bold}
+#hearts{font-size:25px;color:#f45b50;letter-spacing:4px}
+#energyOuter{width:190px;height:12px;background:#222;border:1px solid #aaa;border-radius:10px;overflow:hidden}
+#energy{height:100%;width:100%;background:#e4d45d}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:3;background:#000b;padding:10px 16px;border-radius:8px;font-size:12px;white-space:nowrap}
+.overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;background:radial-gradient(#354638,#080d09)}
+h1{font-size:clamp(42px,8vw,85px);letter-spacing:7px;color:#e9d88f;margin:0 0 12px;text-shadow:0 5px 25px #000}
+button{border:0;border-radius:8px;background:#e5d58d;color:#292719;padding:14px 30px;font-size:17px;font-weight:bold;cursor:pointer;margin-top:18px}
+#gameover{display:none}
+#mapPanel{display:none;position:fixed;inset:0;z-index:8;background:#101a13}
+#mapCanvas{width:100%;height:100%}
+#mapTitle{position:absolute;top:18px;left:20px;font-size:21px;font-weight:bold;text-shadow:0 2px 4px black}
+#closeMap{position:absolute;right:20px;top:12px;margin:0;padding:11px 18px}
+#mapHelp{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#000b;padding:10px 15px;border-radius:8px;font-size:12px;white-space:nowrap}
+#questHud{position:fixed;top:16px;right:18px;z-index:4;text-align:right;text-shadow:0 2px 6px #000;font-weight:bold}
+#bossHud{display:none;position:fixed;top:18px;left:50%;transform:translateX(-50%);width:min(520px,70vw);height:18px;background:#291c1c;border:2px solid #eee;border-radius:20px;overflow:hidden;z-index:5}
+#bossFill{height:100%;width:100%;background:linear-gradient(90deg,#287a2e,#75e34c)}
 </style>
 </head>
 <body>
+
 <div id="hud">
-  <div id="hearts">❤️❤️❤️❤️❤️</div>
-  <div id="energy">Ausdauer: 100%</div>
-  <div id="quests">Quests: 0 / 3</div>
-  <div id="enemyLevel">Gegnerstufe: 1</div>
-</div>
-<div id="bossbar"><div id="bossfill"></div></div>
-<div id="message"></div>
-<div id="help">
-WASD: Bewegen · Maus ziehen: Kamera drehen<br>
-SHIFT: Sprinten · LEERTASTE: Springen<br>
-Linksklick: Dash-Angriff · Rechtsklick: Ausweichen<br>
-F: Portal benutzen · E: Karte
-</div>
-<div id="map"><canvas id="mapcanvas"></canvas></div>
-<div id="overlay">
- <div class="panel">
-  <h1>WORM ESCAPE</h1>
-  <p>Ein kleiner Wurm. Eine riesige Welt. Drei Prüfungen. Ein letzter Gegner.</p>
-  <p>Erkunde das Dorf, erklimme den Berg und stelle dich dem grünen Riesenwurm.</p>
-  <button id="start">SPIEL STARTEN</button>
-  <p style="font-size:12px;color:#aab5aa">Dein Questfortschritt wird gespeichert.</p>
- </div>
+ <div id="hearts">♥ ♥ ♥ ♥ ♥</div>
+ <div style="font-size:12px;margin:8px 0 4px">SPRINT</div>
+ <div id="energyOuter"><div id="energy"></div></div>
 </div>
 
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
-</script>
+<div id="questHud">Quests: <span id="questCount">0 / 3</span><br><span id="questLevel">Gegnerstufe 1</span></div>
+<div id="bossHud"><div id="bossFill"></div></div>
+<div id="hint">W vorwärts · S rückwärts · A links · D rechts · Linksklick Angriff · Rechtsklick Rolle · Shift Sprint · E Karte · F Portal · Leertaste Springen (Quests)</div>
+
+<div id="start" class="overlay">
+ <h1>WORM ESCAPE</h1>
+ <p>Eine riesige Welt. Ein kleines Dorf. Ein gefährliches Geheimnis.</p>
+ <button id="startButton">SPIEL STARTEN</button>
+</div>
+
+<div id="gameover" class="overlay">
+ <h1>GAME OVER</h1>
+ <p>Dein Abenteuer ist vorbei.</p>
+ <button onclick="location.reload()">NOCHMAL SPIELEN</button>
+</div>
+
+<div id="mapPanel">
+ <div id="mapTitle">WELTKARTE</div>
+ <button id="closeMap">SCHLIESSEN (E)</button>
+ <canvas id="mapCanvas"></canvas>
+ <div id="mapHelp">Ziehen: Karte verschieben · Mausrad: zoomen · E: zurück</div>
+</div>
+
 <script type="module">
-import * as THREE from "three";
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9aa99a);
-scene.fog = new THREE.FogExp2(0x9aa99a,0.00075);
+// =====================================================
+// WELT UND RENDERER
+// =====================================================
 
-const camera = new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,3000);
-const renderer = new THREE.WebGLRenderer({antialias:true});
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9eafb1);
+scene.fog=new THREE.FogExp2(0x9eafb1,.00065);
+
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,2000);
+
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce9e3,0x4a4934,2.0));
-const sun=new THREE.DirectionalLight(0xffedcf,3.0);
-sun.position.set(-300,500,250);
+scene.add(new THREE.HemisphereLight(0xd9e6e5,0x3a4530,1.65));
+
+const sun=new THREE.DirectionalLight(0xffe8c8,3.2);
+sun.position.set(-130,190,110);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-800;
-sun.shadow.camera.right=800;
-sun.shadow.camera.top=800;
-sun.shadow.camera.bottom=-800;
+sun.shadow.mapSize.set(4096,4096);
+sun.shadow.camera.left=-220;
+sun.shadow.camera.right=220;
+sun.shadow.camera.top=220;
+sun.shadow.camera.bottom=-220;
+sun.shadow.bias=-.00015;
+sun.shadow.normalBias=.025;
 scene.add(sun);
 
-const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
-const groundMat=mat(0x526c43);
-const grassMat=mat(0x617c4a);
-const stoneMat=mat(0x77786d);
-const woodMat=mat(0x65432a);
-const darkWood=mat(0x39291e);
-const goldMat=new THREE.MeshStandardMaterial({color:0xd9b95e,metalness:.35,roughness:.4});
-const portalMat=new THREE.MeshBasicMaterial({color:0x4bdcff});
-const greenPortalMat=new THREE.MeshBasicMaterial({color:0x72ff83});
-const wormMat=mat(0xd7bb4b,.55);
+const fill=new THREE.DirectionalLight(0xb8d4e3,.65);
+fill.position.set(120,75,-100);
+scene.add(fill);
 
-const WORLD=700; // 40 % grösser als 500
-const dish=new THREE.Mesh(new THREE.CylinderGeometry(WORLD, WORLD, 9,128),mat(0x9da8a0,.35));
-dish.position.y=-5;
-dish.receiveShadow=true;
-scene.add(dish);
-const rim=new THREE.Mesh(new THREE.TorusGeometry(WORLD,5,12,160),mat(0x87928d,.35));
+const WORLD=700;
+const ENEMY_COUNT=105;
+const clock=new THREE.Clock();
+const keys={};
+const obstacles=[];
+const walls=[];
+const landmarks=[];
+const enemies=[];
+const villagers=[];
+const pellets=[];
+const towers=[];
+
+let started=false,gameOver=false,mapOpen=false;
+let questMode=false,bossMode=false,activeQuest=-1;
+let questsDone=[false,false,false];
+try{questsDone=JSON.parse(localStorage.getItem('wormEscapeQuests')||'[false,false,false]')}catch(e){}
+let enemyStage=questsDone.filter(Boolean).length;
+let boss=null,summitPortal=null,questArena=[],questPlatforms=[],questStartPoint=null;
+let hearts=5,energy=1;
+let attackCooldown=0,invulnerable=0,dodgeTime=0;
+let playerDash=null;
+let cameraYaw=0,cameraPitch=.62,cameraDistance=19;
+let lastMouseMove=performance.now();
+let mouseDown=false,mouseDragged=false,mouseStartX=0,mouseStartY=0;
+let mapZoom=1,mapX=0,mapY=0,mapDragging=false,mapLastX=0,mapLastY=0;
+
+const clamp=THREE.MathUtils.clamp;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const mat=(color,roughness=1,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+
+// =====================================================
+// PROZEDURALE MATERIALTEXTUREN
+// =====================================================
+
+function texture(type,size=1024){
+ const c=document.createElement('canvas');
+ c.width=c.height=size;
+ const g=c.getContext('2d');
+
+ const palettes={
+  ground:['#536247','#697452','#414f38','#78805e','#49583d','#85846a'],
+  bark:['#46372a','#64482f','#30271f','#826044','#53402d'],
+  rock:['#666b65','#85877b','#4a504b','#999789','#555c58'],
+  moss:['#344d31','#506c3b','#6f7947','#293e2c','#82905a']
+ };
+
+ const colors=palettes[type];
+ g.fillStyle=colors[0];
+ g.fillRect(0,0,size,size);
+
+ for(let i=0;i<45000;i++){
+  g.fillStyle=colors[Math.floor(Math.random()*colors.length)];
+  g.globalAlpha=rand(.08,.38);
+  const x=Math.random()*size,y=Math.random()*size;
+  const r=rand(1,8);
+  g.beginPath();
+  g.arc(x,y,r,0,Math.PI*2);
+  g.fill();
+ }
+
+ if(type==='bark'){
+  for(let i=0;i<250;i++){
+   const x=Math.random()*size;
+   g.globalAlpha=rand(.15,.55);
+   g.strokeStyle=Math.random()>.5?'#211c17':'#a17a4e';
+   g.lineWidth=rand(1,5);
+   g.beginPath();
+   g.moveTo(x,0);
+   g.bezierCurveTo(x-12,size*.3,x+10,size*.7,x+rand(-5,5),size);
+   g.stroke();
+  }
+ }
+
+ if(type==='rock'){
+  for(let i=0;i<250;i++){
+   const x=Math.random()*size,y=Math.random()*size;
+   g.globalAlpha=.18;
+   g.strokeStyle='#292e2a';
+   g.lineWidth=rand(1,4);
+   g.beginPath();
+   g.moveTo(x,y);
+   g.lineTo(x+rand(-30,30),y+rand(-20,20));
+   g.stroke();
+  }
+ }
+
+ g.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c);
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.colorSpace=THREE.SRGBColorSpace;
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ return t;
+}
+
+const groundTex=texture('ground');
+groundTex.repeat.set(55,55);
+const barkTex=texture('bark');
+barkTex.repeat.set(1,3);
+const rockTex=texture('rock');
+rockTex.repeat.set(2,2);
+const mossTex=texture('moss');
+mossTex.repeat.set(4,4);
+
+const groundMat=new THREE.MeshStandardMaterial({map:groundTex,roughness:1});
+const barkMat=new THREE.MeshStandardMaterial({map:barkTex,roughness:.93});
+const rockMat=new THREE.MeshStandardMaterial({map:rockTex,roughness:.96});
+const mossMat=new THREE.MeshStandardMaterial({map:mossTex,roughness:1});
+
+// =====================================================
+// BODEN, GELÄNDE UND SCHALE
+// =====================================================
+
+const ground=new THREE.Mesh(
+ new THREE.CircleGeometry(WORLD,256),
+ groundMat
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.35;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const rim=new THREE.Mesh(
+ new THREE.TorusGeometry(WORLD,2.3,20,256),
+ new THREE.MeshStandardMaterial({color:0xa7bcb5,metalness:.45,roughness:.2})
+);
 rim.rotation.x=Math.PI/2;
-rim.position.y=1;
+rim.position.y=.3;
 scene.add(rim);
 
-function hillHeight(x,z){
- const d=Math.sqrt(x*x+z*z);
- return Math.max(0,35*Math.exp(-(d*d)/(2*85*85)));
+const dishWall=new THREE.Mesh(
+ new THREE.CylinderGeometry(WORLD+2,WORLD+2,7,220,1,true),
+ new THREE.MeshStandardMaterial({color:0x5c7773,metalness:.35,roughness:.22,side:THREE.DoubleSide})
+);
+dishWall.position.y=-3;
+scene.add(dishWall);
+
+// Sanfte, natürliche Geländeerhebungen
+const hillMat=new THREE.MeshStandardMaterial({map:groundTex,roughness:1});
+for(let i=0;i<65;i++){
+ const a=rand(0,Math.PI*2),r=rand(45,430);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const hill=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),hillMat);
+ hill.position.set(x,-.5,z);
+ hill.scale.set(rand(12,32),rand(.45,.9),rand(13,32));
+ hill.receiveShadow=true;
+ scene.add(hill);
 }
-function groundY(x,z){return hillHeight(x,z);}
-function makeGround(){
- const g=new THREE.CircleGeometry(WORLD,160);
- const p=g.attributes.position;
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getY(i);
-  p.setZ(i,hillHeight(x,z));
- }
- g.computeVertexNormals();
- const m=new THREE.Mesh(g,groundMat);
+
+// =====================================================
+// DORF: STARTPLATZ
+// =====================================================
+
+const VILLAGE_RADIUS=29;
+const villageCenter={x:0,z:0};
+
+const villageGround=new THREE.Mesh(
+ new THREE.CircleGeometry(28,96),
+ new THREE.MeshStandardMaterial({color:0x786c50,roughness:1})
+);
+villageGround.rotation.x=-Math.PI/2;
+villageGround.position.y=-.25;
+scene.add(villageGround);
+
+// Dorfwege
+const pathMat=new THREE.MeshStandardMaterial({color:0x9b8967,roughness:1});
+function path(x,z,length,width,angle=0){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(width,length),pathMat);
  m.rotation.x=-Math.PI/2;
- m.receiveShadow=true;
+ m.rotation.z=angle;
+ m.position.set(x,-.18,z);
  scene.add(m);
 }
-makeGround();
+path(0,0,55,5,0);
+path(0,0,5,45,Math.PI/2);
 
-function addBox(x,y,z,sx,sy,sz,material,rot=0){
- const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);
- o.position.set(x,y,z);o.rotation.y=rot;o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;
+// Kleine Hütten
+const hutWall=mat(0x806448,.95);
+const hutRoof=mat(0x4d4536,.95);
+
+function makeHut(x,z,scale=1){
+ const group=new THREE.Group();
+
+ const base=new THREE.Mesh(new THREE.BoxGeometry(7*scale,4*scale,6*scale),hutWall);
+ base.position.y=2*scale;
+ base.castShadow=true;
+ base.receiveShadow=true;
+ group.add(base);
+
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(5.5*scale,3.2*scale,4),hutRoof);
+ roof.position.y=5.3*scale;
+ roof.rotation.y=Math.PI/4;
+ roof.castShadow=true;
+ group.add(roof);
+
+ const door=new THREE.Mesh(new THREE.BoxGeometry(1.4*scale,2.7*scale,.2),mat(0x38271c));
+ door.position.set(0,1.35*scale,3.08*scale);
+ group.add(door);
+
+ const windowMat=new THREE.MeshStandardMaterial({color:0xffc77d,emissive:0x8a4c20,emissiveIntensity:.5});
+ for(const side of [-1,1]){
+  const window=new THREE.Mesh(new THREE.BoxGeometry(.9*scale,.8*scale,.15),windowMat);
+  window.position.set(side*2*scale,2.6*scale,3.1*scale);
+  group.add(window);
+ }
+
+ group.position.set(x,0,z);
+ group.rotation.y=rand(0,Math.PI*2);
+ scene.add(group);
 }
-function addCylinder(x,y,z,r1,r2,h,material,segments=12){
- const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);
- o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;
+
+makeHut(-12,-12,1);
+makeHut(12,-13,.85);
+makeHut(-13,12,.9);
+makeHut(13,12,.95);
+
+// Dorfbrunnen
+const well=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.5,1.3,20),rockMat);
+well.position.set(0,.5,-7);
+well.castShadow=true;
+scene.add(well);
+
+const wellWater=new THREE.Mesh(
+ new THREE.CircleGeometry(1.9,24),
+ new THREE.MeshStandardMaterial({color:0x426d75,roughness:.12,metalness:.25})
+);
+wellWater.rotation.x=-Math.PI/2;
+wellWater.position.set(0,1.18,-7);
+scene.add(wellWater);
+
+// =====================================================
+// ZAUN AUS BAUMSTÄMMEN MIT GROSSEM AUSGANGSTOR
+// =====================================================
+
+const fenceRadius=28;
+const fenceMat=new THREE.MeshStandardMaterial({map:barkTex,roughness:.95});
+
+function logBetween(a,b,radius=.38){
+ const start=new THREE.Vector3(a.x,a.y,a.z);
+ const end=new THREE.Vector3(b.x,b.y,b.z);
+ const dir=new THREE.Vector3().subVectors(end,start);
+ const mesh=new THREE.Mesh(
+  new THREE.CylinderGeometry(radius*.85,radius,dir.length(),10),
+  fenceMat
+ );
+ mesh.position.copy(start).add(end).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
 }
-function addTree(x,z,scale=1){
- const y=groundY(x,z);
- addCylinder(x,y+4*scale,z,.7*scale,.95*scale,8*scale,woodMat,8);
- for(let i=0;i<3;i++){
-  const a=i*2.1;
-  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((4.2-i*.35)*scale,2),mat(i%2?0x34543a:0x42643d));
-  crown.position.set(x+Math.cos(a)*1.3*scale,y+(8+i*2.2)*scale,z+Math.sin(a)*1.3*scale);
-  crown.castShadow=true;scene.add(crown);
+
+const gateAngle=0;
+const gateWidth=9;
+const gateCenterZ=fenceRadius;
+
+for(let i=0;i<96;i++){
+ const a=i*Math.PI*2/96;
+ const x=Math.cos(a)*fenceRadius;
+ const z=Math.sin(a)*fenceRadius;
+
+ // Öffnung im Zaun auf der Südseite
+ const nearGate=Math.abs(x)<gateWidth/2 && z>0;
+ if(nearGate)continue;
+
+ const post=new THREE.Mesh(
+  new THREE.CylinderGeometry(.48,.58,3.5,10),
+  fenceMat
+ );
+ post.position.set(x,1.45,z);
+ post.rotation.z=rand(-.08,.08);
+ post.castShadow=true;
+ scene.add(post);
+
+ // zwei waagerechte Baumstämme
+ for(const y of [.7,2.2]){
+  const nextA=a+Math.PI*2/96;
+  const nx=Math.cos(nextA)*fenceRadius;
+  const nz=Math.sin(nextA)*fenceRadius;
+  if(Math.abs((x+nx)/2)<gateWidth/2 && (z+nz)/2>0)continue;
+  logBetween({x,y,z},{x:nx,y,z:nz},.24);
  }
 }
-function addRock(x,z,s=1){
- const o=new THREE.Mesh(new THREE.DodecahedronGeometry(s*2,1),stoneMat);
- o.position.set(x,groundY(x,z)+s,z);o.rotation.set(Math.random(),Math.random(),Math.random());
- o.scale.set(1,.7,.85);o.castShadow=true;scene.add(o);
+
+// Torpfosten
+for(const x of [-gateWidth/2,gateWidth/2]){
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.8,.95,5,12),fenceMat);
+ post.position.set(x,2.1,gateCenterZ);
+ post.castShadow=true;
+ scene.add(post);
 }
-function addMushroom(x,z){
- const y=groundY(x,z);
- addCylinder(x,y+1,z,.22,.3,2,mat(0xe7dfc2),8);
- const cap=new THREE.Mesh(new THREE.SphereGeometry(.9,12,8),mat(0x9c4338));
- cap.position.set(x,y+2,z);cap.scale.y=.55;scene.add(cap);
-}
-function addHouse(x,z,scale=1){
- const y=groundY(x,z);
- addBox(x,y+3*scale,z,8*scale,6*scale,7*scale,woodMat);
- const roof=new THREE.Mesh(new THREE.ConeGeometry(6.5*scale,4*scale,4),mat(0x49392c));
- roof.position.set(x,y+8*scale,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
- addBox(x,y+1.6*scale,z+3.56*scale,1.5*scale,3.2*scale,.15,darkWood);
-}
-function addFence(){
- const r=75;
- for(let i=0;i<100;i++){
-  const a=i/100*Math.PI*2;
-  const x=Math.cos(a)*r,z=Math.sin(a)*r;
-  if(z>r*.78 && Math.abs(x)<13)continue;
-  addCylinder(x,groundY(x,z)+2.3,z,.45,.45,4.6,woodMat,6);
+
+// Torflügel offen links und rechts
+for(const side of [-1,1]){
+ const gate=new THREE.Group();
+ for(let i=0;i<5;i++){
+  const log=new THREE.Mesh(
+   new THREE.CylinderGeometry(.24,.3,4,10),
+   fenceMat
+  );
+  log.position.set(side*(i*.65),2,0);
+  log.castShadow=true;
+  gate.add(log);
  }
- // gate posts
- addCylinder(-13,2,55,.8,.8,5,darkWood,8);
- addCylinder(13,2,55,.8,.8,5,darkWood,8);
-}
-addFence();
-for(let i=0;i<14;i++){
- const a=i/14*Math.PI*2;
- addHouse(Math.cos(a)*48,Math.sin(a)*48,.75+Math.random()*.25);
-}
-addBox(0,groundY(0,35)+.5,35,13,1,9,stoneMat);
-for(let i=0;i<110;i++){
- const a=Math.random()*Math.PI*2,r=95+Math.random()*570;
- const x=Math.cos(a)*r,z=Math.sin(a)*r;
- if(Math.hypot(x,z)>WORLD-25)continue;
- if(Math.hypot(x,z)<100)continue;
- if(Math.random()<.68)addTree(x,z,.7+Math.random()*.9);
- else addRock(x,z,.7+Math.random()*2.3);
-}
-for(let i=0;i<120;i++){
- const a=Math.random()*Math.PI*2,r=90+Math.random()*560;
- addMushroom(Math.cos(a)*r,Math.sin(a)*r);
+ const brace=new THREE.Mesh(new THREE.BoxGeometry(3.3,.22,.25),barkMat);
+ brace.position.set(side*1.3,2,0);
+ gate.add(brace);
+ gate.position.set(side*4.5,0,gateCenterZ);
+ gate.rotation.y=side*.32;
+ scene.add(gate);
 }
 
-// Bergpfad: sanft ansteigender Weg rund um den Hügel
-for(let i=0;i<90;i++){
- const a=i*.18;
- const r=14+i*.52;
- const x=Math.cos(a)*r,z=Math.sin(a)*r;
- const y=groundY(x,z);
- const stone=new THREE.Mesh(new THREE.BoxGeometry(5,0.35,3),stoneMat);
- stone.position.set(x,y+.2,z);stone.rotation.y=-a;
- stone.receiveShadow=true;scene.add(stone);
+// Zaunhindernisse: nur die Abschnitte ausserhalb des Tores
+for(let i=0;i<96;i++){
+ const a=i*Math.PI*2/96;
+ const x=Math.cos(a)*fenceRadius;
+ const z=Math.sin(a)*fenceRadius;
+ if(Math.abs(x)<gateWidth/2 && z>0)continue;
+ obstacles.push({x,z,r:.7});
 }
 
-// Drei runde Türme
-const towerPositions=[[-370,-250],[370,-250],[0,470]];
-const towers=[];
-function makeTower(x,z,index){
- const y=groundY(x,z);
- const group=new THREE.Group();scene.add(group);
- const radius=16,segments=28;
+// =====================================================
+// DORFBEWOHNER: FREUNDLICHE GELBE WÜRMER
+// =====================================================
+
+const yellowWormMat=new THREE.MeshPhysicalMaterial({
+ color:0xe2c94f,roughness:.27,clearcoat:.8,clearcoatRoughness:.2
+});
+
+const playerMat=new THREE.MeshPhysicalMaterial({
+ color:0xd4bf55,roughness:.23,clearcoat:1,clearcoatRoughness:.16
+});
+
+const enemyMat=new THREE.MeshPhysicalMaterial({
+ color:0x3c9755,roughness:.28,clearcoat:.7
+});
+
+const darkEye=mat(0x10170e,.18);
+
+function makeWorm(kind='player'){
+ const group=new THREE.Group();
+ const isEnemy=kind==='enemy';
+ const isVillager=kind==='villager';
+ const material=isEnemy?enemyMat:(isVillager?yellowWormMat:playerMat);
+
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(isEnemy?.9:.78,40,32),
+  material
+ );
+ head.position.y=.82;
+ head.castShadow=true;
+ head.receiveShadow=true;
+ group.add(head);
+
+ if(isEnemy||isVillager){
+  for(const side of [-1,1]){
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),darkEye);
+   eye.position.set(side*.35,1.08,.35);
+   group.add(eye);
+  }
+ }
+
+ const segments=[];
+ for(let i=0;i<12;i++){
+  const r=(isEnemy?.7:.64)-i*.021;
+  const seg=new THREE.Mesh(new THREE.SphereGeometry(r,28,20),material);
+  seg.scale.y=.88;
+  seg.castShadow=true;
+  seg.receiveShadow=true;
+  scene.add(seg);
+  segments.push(seg);
+ }
+
+ return {
+  group,head,segments,trail:[],distance:0,lastX:null,lastZ:null,
+  yaw:rand(0,Math.PI*2),kind
+ };
+}
+
+function updateBody(w,dt){
+ const p=w.group.position;
+ const spacing=w.bodySpacing||.95;
+ const fx=Math.sin(w.yaw),fz=-Math.cos(w.yaw);
+
+ if(w.lastX===null){
+  w.lastX=p.x;w.lastZ=p.z;
+  for(let i=0;i<=(w.bodySpacing?600:120);i++){
+   const d=i*.15;
+   w.trail.push({x:p.x-fx*d,z:p.z-fz*d,d:-d});
+  }
+ }
+
+ const moved=Math.hypot(p.x-w.lastX,p.z-w.lastZ);
+ if(moved>.1){
+  w.distance+=moved;
+  w.trail.unshift({x:p.x,z:p.z,d:w.distance});
+  w.lastX=p.x;w.lastZ=p.z;
+ }
+
+ while(w.trail.length>0&&w.distance-w.trail[w.trail.length-1].d>Math.max(15,(w.bodySpacing||.95)*w.segments.length+5))w.trail.pop();
+
+ for(let i=0;i<w.segments.length;i++){
+  const target=w.distance-(i+1)*spacing;
+  let n=w.trail[0],o=w.trail[w.trail.length-1];
+
+  for(let j=0;j<w.trail.length-1;j++){
+   if(w.trail[j].d>=target&&w.trail[j+1].d<=target){
+    n=w.trail[j];o=w.trail[j+1];break;
+   }
+  }
+
+  const range=n.d-o.d;
+  const t=range>0?(n.d-target)/range:0;
+  const x=THREE.MathUtils.lerp(n.x,o.x,t);
+  const z=THREE.MathUtils.lerp(n.z,o.z,t);
+  w.segments[i].position.lerp(new THREE.Vector3(x,.65+p.y,z),Math.min(1,dt*17));
+ }
+
+ w.group.rotation.y=-w.yaw;
+}
+
+const player=makeWorm('player');
+player.group.position.set(0,0,0);
+scene.add(player.group);
+
+function spawnVillager(x,z){
+ const v=makeWorm('villager');
+ v.group.position.set(x,0,z);
+ v.speed=rand(.4,1.1);
+ v.wander=rand(0,6);
+ v.homeX=x;v.homeZ=z;
+ scene.add(v.group);
+ villagers.push(v);
+}
+
+for(let i=0;i<18;i++){
+ const a=rand(0,Math.PI*2);
+ const r=rand(5,20);
+ spawnVillager(Math.cos(a)*r,Math.sin(a)*r);
+}
+
+// =====================================================
+// TÜRME: GROSS, EINZELN, OHNE ANGEBAUTE RÄUME
+// =====================================================
+
+const towerStone=new THREE.MeshStandardMaterial({map:rockTex,roughness:.9});
+const towerRoof=mat(0x46483f,.9);
+const towerGlow=new THREE.MeshStandardMaterial({color:0xffd79a,emissive:0x9d5623,emissiveIntensity:.8});
+
+function makeTower(index,x,z,angle){
+ const g=new THREE.Group();
+ const radius=11,height=24,segments=32,doorAngle=Math.PI/2;
+ // Runde Steinmauer mit einem breiten Eingang
  for(let i=0;i<segments;i++){
   const a=i/segments*Math.PI*2;
-  // Öffnung auf der Vorderseite
-  if(Math.sin(a)>.88 && Math.cos(a)<.35)continue;
-  const block=new THREE.Mesh(new THREE.BoxGeometry(3.7,22,3.2),stoneMat);
-  block.position.set(x+Math.cos(a)*radius,y+11,z+Math.sin(a)*radius);
-  block.rotation.y=-a;block.castShadow=true;block.receiveShadow=true;group.add(block);
+  let delta=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
+  if(Math.abs(delta)<.34)continue;
+  const block=new THREE.Mesh(new THREE.BoxGeometry(2.35,height,2.8),towerStone);
+  block.position.set(Math.cos(a)*radius,height/2,Math.sin(a)*radius);
+  block.rotation.y=-a;block.castShadow=true;block.receiveShadow=true;g.add(block);
  }
- addCylinder(x,y+1,z,15,15,2,stoneMat,32);
- addCylinder(x,y+22,z,18,14,2,stoneMat,32);
- for(let i=0;i<12;i++){
-  const a=i/12*Math.PI*2;
-  addBox(x+Math.cos(a)*16,y+24,z+Math.sin(a)*16,3,3,3,stoneMat,-a);
+ const floor=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,1,40),towerStone);
+ floor.position.y=-.5;floor.receiveShadow=true;g.add(floor);
+ const roofRing=new THREE.Mesh(new THREE.TorusGeometry(radius+1,.9,10,48),towerStone);
+ roofRing.position.y=height;g.add(roofRing);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(radius+2,7,32),towerRoof);
+ roof.position.y=height+4;roof.castShadow=true;g.add(roof);
+ for(let i=0;i<16;i++){
+  const a=i/16*Math.PI*2;
+  const crenel=new THREE.Mesh(new THREE.BoxGeometry(2.2,3,2.2),towerStone);
+  crenel.position.set(Math.cos(a)*(radius+1),height+1.2,Math.sin(a)*(radius+1));
+  crenel.castShadow=true;g.add(crenel);
  }
- // Portal im Turm
- const ring=new THREE.Mesh(new THREE.TorusGeometry(5,.7,12,48),goldMat);
- ring.position.set(x,y+7,z-2);scene.add(ring);
- const glow=new THREE.Mesh(new THREE.CircleGeometry(4.4,40),portalMat);
- glow.position.set(x,y+7,z-2.1);scene.add(glow);
- glow.userData.quest=index;
- towers.push({x,z,index,ring,glow});
+ const light=new THREE.PointLight(0xffc68b,45,38,2);light.position.set(0,6,0);g.add(light);
+ const portal=new THREE.Mesh(new THREE.TorusGeometry(4.1,.55,14,48),new THREE.MeshStandardMaterial({color:0x55dfff,emissive:0x1686a9,emissiveIntensity:2}));
+ portal.position.set(0,5,0);g.add(portal);
+ const portalFace=new THREE.Mesh(new THREE.CircleGeometry(3.65,48),new THREE.MeshBasicMaterial({color:0x174f76,transparent:true,opacity:.72,side:THREE.DoubleSide}));
+ portalFace.position.set(0,5,-.12);g.add(portalFace);
+ g.position.set(x,0,z);g.rotation.y=-angle;scene.add(g);
+ // Kollision entlang des runden Turms; Eingang bleibt offen
+ for(let i=0;i<segments;i++){
+  const a=i/segments*Math.PI*2;
+  let delta=Math.atan2(Math.sin(a-doorAngle),Math.cos(a-doorAngle));
+  if(Math.abs(delta)<.34)continue;
+  const next=(i+1)/segments*Math.PI*2;
+  const lx=Math.cos(a)*radius,lz=Math.sin(a)*radius;
+  const nx=Math.cos(next)*radius,nz=Math.sin(next)*radius;
+  const c=Math.cos(angle),ss=Math.sin(angle);
+  walls.push({x1:x+lx*c+lz*ss,z1:z-lx*ss+lz*c,x2:x+nx*c+nz*ss,z2:z-nx*ss+nz*c,r:.75});
+ }
+ towers.push({x,z,angle,index,portal});
+ landmarks.push({x,z,type:'tower'});
 }
-towerPositions.forEach((p,i)=>makeTower(p[0],p[1],i));
+for(let i=0;i<3;i++){
+ const a=i*Math.PI*2/3;
+ makeTower(i,Math.cos(a)*420,Math.sin(a)*420,a);
+}
 
-// Spielerwurm
-const player=new THREE.Group();scene.add(player);
-const body=[];
+// =====================================================
+// BÄUME MIT STAMM, ÄSTEN UND BLÄTTERN
+// =====================================================
+
+const leafMat=new THREE.MeshStandardMaterial({color:0x426a3b,roughness:1});
+const leafGeo=new THREE.IcosahedronGeometry(1,2);
+const leafInstances=new THREE.InstancedMesh(leafGeo,leafMat,22000);
+leafInstances.castShadow=true;
+const dummy=new THREE.Object3D();
+let leafCount=0;
+
+function makeTree(x,z,s){
+ const trunk=new THREE.Mesh(
+  new THREE.CylinderGeometry(.32*s,.58*s,6*s,14),
+  barkMat
+ );
+ trunk.position.set(x,3*s,z);
+ trunk.castShadow=true;
+ trunk.receiveShadow=true;
+ scene.add(trunk);
+
+ for(let b=0;b<7;b++){
+  const a=b*Math.PI*2/7+rand(-.2,.2);
+  const branch=new THREE.Mesh(
+   new THREE.CylinderGeometry(.07*s,.2*s,3*s,8),
+   barkMat
+  );
+  branch.position.set(x+Math.cos(a)*.9*s,4*s,z+Math.sin(a)*.9*s);
+  branch.rotation.z=-Math.cos(a)*.65;
+  branch.rotation.x=Math.sin(a)*.65;
+  branch.castShadow=true;
+  scene.add(branch);
+ }
+
+ for(let i=0;i<125;i++){
+  const a=Math.random()*Math.PI*2;
+  const r=rand(0,4.5*s);
+  dummy.position.set(
+   x+Math.cos(a)*r,
+   rand(4,8)*s,
+   z+Math.sin(a)*r
+  );
+  dummy.rotation.set(rand(0,6),rand(0,6),rand(0,6));
+  const v=rand(.35,.85)*s;
+  dummy.scale.set(v*1.15,v,v);
+  dummy.updateMatrix();
+  if(leafCount<22000)leafInstances.setMatrixAt(leafCount++,dummy.matrix);
+ }
+
+ obstacles.push({x,z,r:1.3*s});
+ landmarks.push({x,z,type:'tree'});
+}
+
+function nearTower(x,z,r=30){
+ return towers.some(t=>Math.hypot(x-t.x,z-t.z)<r);
+}
+
+for(let i=0;i<190;i++){
+ const a=rand(0,Math.PI*2),r=rand(38,470);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z)||Math.hypot(x,z)<45)continue;
+ makeTree(x,z,rand(.7,1.6));
+}
+leafInstances.count=leafCount;
+leafInstances.instanceMatrix.needsUpdate=true;
+scene.add(leafInstances);
+
+// =====================================================
+// FELSEN UND GRAS
+// =====================================================
+
+for(let i=0;i<190;i++){
+ const a=rand(0,Math.PI*2),r=rand(35,475);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z)||Math.hypot(x,z)<35)continue;
+
+ const s=rand(.6,3.4);
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(s,2),rockMat);
+ rock.position.set(x,s*.55,z);
+ rock.scale.set(rand(.8,1.6),rand(.5,1),rand(.8,1.5));
+ rock.rotation.set(rand(0,2),rand(0,6),rand(0,2));
+ rock.castShadow=true;rock.receiveShadow=true;
+ scene.add(rock);
+ obstacles.push({x,z,r:s+ .5});
+ landmarks.push({x,z,type:'rock'});
+}
+
+const grassMat=new THREE.MeshStandardMaterial({color:0x778a4c,roughness:1});
+const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,1,5),grassMat,6500);
+
+for(let i=0;i<6500;i++){
+ const a=rand(0,Math.PI*2),r=rand(35,480);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z)||Math.hypot(x,z)<35)continue;
+ dummy.position.set(x,.35,z);
+ dummy.rotation.set(0,rand(0,6),rand(-.12,.12));
+ const s=rand(.35,1.1);
+ dummy.scale.set(s,s,s);
+ dummy.updateMatrix();
+ grass.setMatrixAt(i,dummy.matrix);
+}
+grass.instanceMatrix.needsUpdate=true;
+scene.add(grass);
+
+// =====================================================
+// PILZE UND RUINEN
+// =====================================================
+
+const stemMat=mat(0xd5cbb5);
+const capMat=mat(0xa84e3c);
+
+for(let i=0;i<90;i++){
+ const a=rand(0,Math.PI*2),r=rand(40,460);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z))continue;
+ const s=rand(.4,1.1);
+
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.17*s,.6*s,10),stemMat);
+ stem.position.set(x,.3*s,z);scene.add(stem);
+
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.4*s,16,12),capMat);
+ cap.scale.y=.45;cap.position.set(x,.65*s,z);scene.add(cap);
+ landmarks.push({x,z,type:'mushroom'});
+}
+
 for(let i=0;i<12;i++){
- const s=new THREE.Mesh(new THREE.SphereGeometry(i===0?2.2:1.65,20,16),wormMat);
- s.castShadow=true;scene.add(s);body.push(s);
-}
-let px=0,pz=0,py=0,vx=0,vz=0,vy=0;
-let direction=0,health=5,energy=100,invuln=0;
-let dashTime=0,dodgeTime=0,jump=false;
-const keys={};
-let started=false;
-let cameraAngle=0,cameraPitch=.55,mouseDown=false,lastMouseX=0;
-let mode="world",activeQuest=-1,questDone=[false,false,false];
-try{questDone=JSON.parse(localStorage.getItem("we_quests")||"[false,false,false]")}catch{}
-let enemyStage=questDone.filter(Boolean).length;
+ const a=i*Math.PI/6,r=rand(180,380);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(nearTower(x,z,35))continue;
 
-// Wurm-Körper folgt dem Kopf
-function updateWorm(){
- const head=new THREE.Vector3(px,py+2.1,pz);
- body[0].position.copy(head);
- body[0].scale.set(1,1,1);
- for(let i=1;i<body.length;i++){
-  const a=direction;
-  const d=i*2.15;
-  body[i].position.set(px-Math.sin(a)*d,py+1.7-Math.sin(i*.35)*.25,pz-Math.cos(a)*d);
-  body[i].scale.set(1,1,1);
+ const group=new THREE.Group();
+ for(let p=0;p<5;p++){
+  const an=p*Math.PI*2/5;
+  const px=Math.cos(an)*5,pz=Math.sin(an)*5;
+  const pillar=new THREE.Mesh(new THREE.BoxGeometry(1.5,6,1.5),rockMat);
+  pillar.position.set(px,3,pz);
+  pillar.castShadow=true;
+  group.add(pillar);
+  obstacles.push({x:x+px,z:z+pz,r:1.4});
  }
+ group.position.set(x,0,z);
+ scene.add(group);
+ landmarks.push({x,z,type:'ruin'});
 }
 
-// Gegner
-const enemies=[];
-function enemyColor(){
- return [0xe1c04d,0xe77a32,0xc83d2d,0x651d24][Math.min(enemyStage,3)];
+// =====================================================
+// KOLLISION
+// =====================================================
+
+function segmentDistance(px,pz,x1,z1,x2,z2){
+ const dx=x2-x1,dz=z2-z1;
+ const len=dx*dx+dz*dz;
+ if(!len)return Math.hypot(px-x1,pz-z1);
+ const t=clamp(((px-x1)*dx+(pz-z1)*dz)/len,0,1);
+ return Math.hypot(px-(x1+t*dx),pz-(z1+t*dz));
 }
-function makeEnemy(x,z){
- const g=new THREE.Group();scene.add(g);
- const seg=[];
- for(let i=0;i<9;i++){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(i===0?2.5:1.8,16,12),mat(enemyColor()));
-  m.castShadow=true;g.add(m);seg.push(m);
+
+function collides(x,z,r=.8){
+ if(questMode||bossMode)return false;
+ if(Math.hypot(x,z)>WORLD-5)return true;
+ for(const o of obstacles){
+  const dx=x-o.x,dz=z-o.z;
+  if(dx*dx+dz*dz<(r+o.r)*(r+o.r))return true;
  }
- enemies.push({g,seg,x,z,angle:Math.random()*6.28,hp:enemyStage+1,maxHp:enemyStage+1,state:"alive",death:0,attack:0});
+ for(const w of walls){
+  if(segmentDistance(x,z,w.x1,w.z1,w.x2,w.z2)<r+w.r)return true;
+ }
+ return false;
 }
-for(let i=0;i<110;i++){
- const a=Math.random()*Math.PI*2,r=125+Math.random()*510;
- makeEnemy(Math.cos(a)*r,Math.sin(a)*r);
+
+function move(obj,dx,dz,r=.8){
+ const nx=obj.position.x+dx,nz=obj.position.z+dz;
+ if(!collides(nx,nz,r)){obj.position.x=nx;obj.position.z=nz;return;}
+ if(!collides(obj.position.x+dx,obj.position.z,r))obj.position.x+=dx;
+ if(!collides(obj.position.x,obj.position.z+dz,r))obj.position.z+=dz;
 }
-function updateEnemyVisual(e){
- for(let i=0;i<e.seg.length;i++){
-  const d=i*2.1;
-  e.seg[i].position.set(e.x-Math.sin(e.angle)*d,groundY(e.x,e.z)+1.7,e.z-Math.cos(e.angle)*d);
+
+// =====================================================
+// GEGNER UND HEIL-PELLETS
+// =====================================================
+
+function randomPoint(){
+ const a=rand(0,Math.PI*2),r=rand(55,650);
+ return {x:Math.cos(a)*r,z:Math.sin(a)*r};
+}
+
+function safeEnemyPoint(){
+ for(let i=0;i<500;i++){
+  const p=randomPoint();
+  if(Math.hypot(p.x,p.z)<42)continue;
+  if(Math.hypot(p.x,p.z)>WORLD-35)continue;
+  if(nearTower(p.x,p.z,20))continue;
+  if(Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<20)continue;
+  if(collides(p.x,p.z,1))continue;
+  return p;
+ }
+ return {x:60,z:60};
+}
+
+function spawnEnemy(){
+ const p=safeEnemyPoint();
+ const e=makeWorm('enemy');
+ e.group.position.set(p.x,0,p.z);
+ e.speed=rand(3.2,5)*(1+enemyStage*.22);
+ e.hp=1+enemyStage; e.maxHp=e.hp; e.dying=false; e.deathTime=0; e.baseColor=[0x3c9755,0xd8792e,0xc83b35,0x651d24][Math.min(enemyStage,3)];
+ e.segments.forEach(seg=>seg.material.color.setHex(e.baseColor)); e.head.material.color.setHex(e.baseColor);
+ e.attackWait=rand(1,5);
+ e.dash=null;
+ scene.add(e.group);
+ enemies.push(e);
+}
+
+for(let i=0;i<ENEMY_COUNT;i++)spawnEnemy();
+
+const pelletMat=new THREE.MeshStandardMaterial({
+ color:0xffe64f,emissive:0x967000,emissiveIntensity:1.5,roughness:.25
+});
+
+function addPellet(){
+ const p=randomPoint();
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.4,20,16),pelletMat);
+ mesh.position.set(p.x,.7,p.z);
+ mesh.castShadow=true;scene.add(mesh);
+ pellets.push({mesh,x:p.x,z:p.z,active:true,respawn:0});
+}
+for(let i=0;i<45;i++)addPellet();
+
+// =====================================================
+// SPIELSTEUERUNG
+// =====================================================
+
+function dashAttack(){
+ if(!started||gameOver||mapOpen||attackCooldown>0||playerDash)return;
+ attackCooldown=1;
+ playerDash={
+  time:.4,
+  dir:new THREE.Vector3(Math.sin(player.yaw),0,-Math.cos(player.yaw)),
+  hit:new Set()
+ };
+}
+
+function dodge(){
+ if(!started||gameOver||mapOpen||dodgeTime>0)return;
+ dodgeTime=.35;
+ invulnerable=.55;
+}
+
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+
+renderer.domElement.addEventListener('mousedown',e=>{
+ if(!started||mapOpen)return;
+ if(e.button===0){
+  mouseDown=true;mouseDragged=false;
+  mouseStartX=e.clientX;mouseStartY=e.clientY;
+ }
+ if(e.button===2)dodge();
+});
+
+window.addEventListener('mousemove',e=>{
+ if(mouseDown&&!mapOpen){
+  const dx=e.clientX-mouseStartX,dy=e.clientY-mouseStartY;
+  if(Math.abs(dx)+Math.abs(dy)>4)mouseDragged=true;
+  if(mouseDragged){
+   cameraYaw-=dx*.006;
+   cameraPitch=clamp(cameraPitch+dy*.004,.25,1.15);
+   lastMouseMove=performance.now();
+   mouseStartX=e.clientX;mouseStartY=e.clientY;
+  }
+ }
+});
+
+window.addEventListener('mouseup',e=>{
+ if(e.button===0&&mouseDown){
+  if(!mouseDragged)dashAttack();
+  mouseDown=false;
+ }
+});
+
+renderer.domElement.addEventListener('wheel',e=>{
+ cameraDistance=clamp(cameraDistance+e.deltaY*.025,9,42);
+});
+
+window.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=true;
+ if(k==='e'&&started&&!questMode&&!bossMode)toggleMap();
+ if(k==='f'&&started)interactPortal();
+ if(k===' '&&started&&(questMode||bossMode))jumpPlayer();
+ if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+// =====================================================
+// SPIELER
+// =====================================================
+
+function updatePlayer(dt){
+ attackCooldown=Math.max(0,attackCooldown-dt);
+ invulnerable=Math.max(0,invulnerable-dt);
+ dodgeTime=Math.max(0,dodgeTime-dt);
+
+ // A und D vertauscht: A links, D rechts
+ const turn=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ player.yaw+=turn*(keys.w||keys.s?2.25:1.5)*dt;
+
+ let speed=6.2;
+ if(keys.shift&&energy>0){
+  speed*=3;
+  energy=Math.max(0,energy-dt/5);
+ }else{
+  energy=Math.min(1,energy+dt/5);
+ }
+
+ if(playerDash){
+  move(player.group,playerDash.dir.x*24*dt,playerDash.dir.z*24*dt,.8);
+  playerDash.time-=dt;
+  if(playerDash.time<=0)playerDash=null;
+ }else if(dodgeTime>0){
+  const rx=Math.cos(player.yaw),rz=Math.sin(player.yaw);
+  move(player.group,rx*8.5*dt,rz*8.5*dt,.8);
+ }else{
+  const forward=keys.w||keys.arrowup;
+  const back=keys.s||keys.arrowdown;
+  const amount=forward?1:(back?-.48:0);
+  if(amount)move(player.group,Math.sin(player.yaw)*speed*amount*dt,-Math.cos(player.yaw)*speed*amount*dt,.8);
+ }
+
+ if(!questMode&&!bossMode)player.group.position.y=Math.sin(performance.now()*.006)*.045;
+ updateBody(player,dt);
+
+ document.getElementById('energy').style.width=(energy*100)+'%';
+ document.getElementById('hearts').textContent=Array.from({length:5},(_,i)=>i<hearts?'♥':'♡').join(' ');
+}
+
+// =====================================================
+// DORFBEWOHNER BEWEGEN
+// =====================================================
+
+function updateVillagers(dt){
+ for(const v of villagers){
+  v.wander-=dt;
+  if(v.wander<=0){
+   v.yaw+=rand(-1.8,1.8);
+   v.wander=rand(2,6);
+  }
+  const dx=v.group.position.x-v.homeX,dz=v.group.position.z-v.homeZ;
+  if(Math.hypot(dx,dz)>9){
+   const target=Math.atan2(-dx,dz);
+   let diff=((target-v.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+   v.yaw+=clamp(diff,-2*dt,2*dt);
+  }
+  move(v.group,Math.sin(v.yaw)*v.speed*dt,-Math.cos(v.yaw)*v.speed*dt,.65);
+  updateBody(v,dt);
  }
 }
-function killEnemy(e){
- if(e.state!=="alive")return;
- e.state="death";e.death=0;
+
+// =====================================================
+// SCHADEN UND GEGNER-KI
+// =====================================================
+
+function damagePlayer(){
+ if(invulnerable>0||gameOver)return;
+ const damage=[1,2,2,3][Math.min(enemyStage,3)];
+ hearts=Math.max(0,hearts-damage);
+ invulnerable=1.25;
+ document.getElementById('hearts').textContent=Array.from({length:5},(_,i)=>i<hearts?'♥':'♡').join(' ');
+ if(hearts<=0){gameOver=true;document.getElementById('gameover').style.display='flex';}
 }
+
+function removeWorm(w){
+ if(w.dying)return;
+ w.dying=true;w.deathTime=0;w.deathStartYaw=w.yaw;
+}
+
 function updateEnemies(dt){
- for(let e of enemies){
-  if(e.state==="dead")continue;
-  if(e.state==="death"){
-   e.death+=dt;
-   // Cobra-Animation: Kopf und vorderer Körper richten sich auf
-   const t=e.death;
-   const rise=Math.min(t/.35,1);
-   for(let i=0;i<e.seg.length;i++){
-    const d=i*2.1;
-    const lift=i<4?Math.sin(Math.min(t/.8,1)*Math.PI)*Math.max(0,1-i/5)*8:0;
-    e.seg[i].position.set(e.x-Math.sin(e.angle)*d,groundY(e.x,e.z)+1.7+lift,e.z-Math.cos(e.angle)*d);
+ if(questMode||bossMode)return;
+ for(let i=enemies.length-1;i>=0;i--){
+  const e=enemies[i];
+  if(e.dying){
+   e.deathTime+=dt;
+   const t=e.deathTime;
+   // Kobra: erst aufrichten, dann nach vorne kippen und verschwinden
+   const rise=Math.min(t/.42,1);
+   const fall=clamp((t-.75)/.55,0,1);
+   e.head.position.y=.82+Math.sin(Math.min(t/.8,1)*Math.PI)*2.8*(1-fall);
+   e.group.rotation.x=-fall*1.35;
+   for(let j=0;j<e.segments.length;j++){
+    const lift=j<5?Math.sin(Math.min(t/.8,1)*Math.PI)*Math.max(0,1-j/5)*2.4:0;
+    e.segments[j].position.y=.65+lift*(1-fall);
    }
-   e.seg[0].rotation.z=Math.sin(t*8)*.2;
-   if(t>.75){
-    const fall=Math.min((t-.75)/.45,1);
-    e.g.rotation.z=fall*1.3;
-    e.g.position.y=-fall*3;
+   e.group.position.y=-fall*1.5;
+   if(t>1.45){
+    removeWormNow(e);enemies.splice(i,1);spawnEnemy();
    }
-   if(t>1.6){e.state="dead";e.g.visible=false}
    continue;
   }
-  const dx=px-e.x,dz=pz-e.z,dist=Math.hypot(dx,dz);
-  if(dist<55){
-   e.angle=Math.atan2(dx,dz);
-   const speed=8+enemyStage*3;
-   e.x+=Math.sin(e.angle)*speed*dt;
-   e.z+=Math.cos(e.angle)*speed*dt;
+  const dx=player.group.position.x-e.group.position.x;
+  const dz=player.group.position.z-e.group.position.z;
+  const dist=Math.hypot(dx,dz);
+  e.attackWait-=dt;
+  if(e.dash){
+   move(e.group,e.dash.x*(13+enemyStage*2)*dt,e.dash.z*(13+enemyStage*2)*dt,.95);
+   e.dash.time-=dt;if(e.dash.time<=0)e.dash=null;
+  }else{
+   const target=Math.atan2(dx,-dz);
+   let diff=((target-e.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+   e.yaw+=clamp(diff,-(2.2+enemyStage*.35)*dt,(2.2+enemyStage*.35)*dt);
+   if(dist<55&&dist>2.3){
+    if(dist<13&&e.attackWait<=0){
+     e.dash={x:Math.sin(e.yaw),z:-Math.cos(e.yaw),time:.45};e.attackWait=3+Math.random()*2;
+    }else move(e.group,Math.sin(e.yaw)*e.speed*dt,-Math.cos(e.yaw)*e.speed*dt,.95);
+   }
   }
-  if(dist<5.5 && invuln<=0){
-   health-=enemyStage===0?1:(enemyStage===1?2:(enemyStage===2?2:3));
-   invuln=1.2;
-   showMessage("Autsch! Du hast Leben verloren.");
-   if(health<=0)gameOver();
+  e.group.rotation.y=-e.yaw;
+  if(dist<2.1&&!playerDash)damagePlayer();
+  if(playerDash&&!playerDash.hit.has(e)){
+   const d=Math.hypot(player.group.position.x-e.group.position.x,player.group.position.z-e.group.position.z);
+   if(d<3){playerDash.hit.add(e);e.hp--;if(e.hp<=0)removeWorm(e);}
   }
-  updateEnemyVisual(e);
+  updateBody(e,dt);
  }
 }
 
-// Quest-Umgebungen
-const questObjects=[];
-let questGoal=null;
-let questStart={x:0,z:0};
-function clearQuest(){
- for(const o of questObjects)scene.remove(o);
- questObjects.length=0;
+function removeWormNow(w){
+ scene.remove(w.group);
+ for(const seg of w.segments)scene.remove(seg);
 }
-function qAdd(o){scene.add(o);questObjects.push(o);return o}
-function startQuest(i){
- activeQuest=i;mode="quest";clearQuest();
- questStart={x:0,z:0};px=0;pz=0;py=0;
- const floor=qAdd(new THREE.Mesh(new THREE.CylinderGeometry(85,85,2,48),mat(0x343d38)));
- floor.position.y=-1;
- // Rand der Arena
- for(let a=0;a<32;a++){
-  const ang=a/32*Math.PI*2;
-  const wall=qAdd(new THREE.Mesh(new THREE.CylinderGeometry(1,1,16,8),stoneMat));
-  wall.position.set(Math.cos(ang)*82,8,Math.sin(ang)*82);
+
+// =====================================================
+// HEILPELLETS
+// =====================================================
+
+function updatePellets(dt){
+ for(const p of pellets){
+  if(!p.active){
+   p.respawn-=dt;
+   if(p.respawn<=0){
+    const q=randomPoint();
+    p.x=q.x;p.z=q.z;
+    p.mesh.position.set(q.x,.7,q.z);
+    p.mesh.visible=true;p.active=true;
+   }
+   continue;
+  }
+  p.mesh.rotation.y+=dt*1.8;
+  p.mesh.position.y=.7+Math.sin(performance.now()*.003+p.x)*.15;
+  if(Math.hypot(player.group.position.x-p.x,player.group.position.z-p.z)<1.8){
+   if(hearts<5)hearts++;
+   p.active=false;p.mesh.visible=false;p.respawn=15+Math.random()*20;
+  }
  }
- const goal=qAdd(new THREE.Mesh(new THREE.TorusGeometry(5,.8,12,32),greenPortalMat));
- goal.position.set(0,5,-62);questGoal=goal;
- if(i===0){
-  showMessage("QUEST 1: DER HIMMELSPARKOUR – Springe über die Plattformen zum Ziel!");
-  for(let n=0;n<8;n++){
-   const p=qAdd(new THREE.Mesh(new THREE.BoxGeometry(12,2,9),mat(0x8d9a9b)));
-   p.position.set(Math.sin(n*.9)*15,3+n*2,-n*14);
-  }
- }else if(i===1){
-  showMessage("QUEST 2: DIE VERGESSENE HÖHLE – Finde den Ausgang!");
-  for(let n=0;n<12;n++){
-   const r=qAdd(new THREE.Mesh(new DodecahedronGeometrySafe(),mat(0x51514a)));
-   r.position.set((n%2?1:-1)*22,8,-n*9);
-   r.scale.set(2,2,2);
-  }
+}
+
+// =====================================================
+// DREI TURM-QUESTS UND FINALE BOSSARENA
+// =====================================================
+
+const questMaterial=new THREE.MeshStandardMaterial({color:0x8b9b9b,roughness:.72});
+const questGold=new THREE.MeshStandardMaterial({color:0xe5c86b,emissive:0x9b681c,emissiveIntensity:1.2});
+let questGoal=null,questJump=0,questVelocity=0;
+function jumpPlayer(){if(questJump<=0){questVelocity=17;questJump=.01;}}
+function clearQuestArena(){for(const o of questArena)scene.remove(o);questArena=[];questPlatforms=[];questGoal=null;}
+function arenaAdd(o){scene.add(o);questArena.push(o);return o;}
+function showQuestMessage(t){const old=document.getElementById('questToast');if(old)old.remove();const d=document.createElement('div');d.id='questToast';d.textContent=t;d.style.cssText='position:fixed;top:23%;left:50%;transform:translateX(-50%);z-index:9;background:#101aeb;padding:16px 24px;border:1px solid #e5d58d;border-radius:12px;font-size:20px;text-align:center;text-shadow:0 2px 5px #000';document.body.appendChild(d);setTimeout(()=>d.remove(),3500);}
+function makeQuestPortal(x,z,color=0x4bdcff){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(5,.7,14,48),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.8}));
+ ring.position.set(x,5,z);arenaAdd(ring);
+ const glow=new THREE.PointLight(color,55,40);glow.position.set(x,5,z);arenaAdd(glow);
+ return ring;
+}
+function startQuest(index){
+ clearQuestArena();questMode=true;bossMode=false;activeQuest=index;
+ const baseX=1100+index*260,baseZ=1000;
+ player.group.position.set(baseX,index===0?1:0,baseZ+28);questStartPoint={x:baseX,z:baseZ+28};questVelocity=0;questJump=0;player.yaw=0;player.trail=[];player.lastX=null;
+ if(index!==0){const floor=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(135,135,2,64),new THREE.MeshStandardMaterial({color:index===1?0x353d39:0x59634f,roughness:1})));floor.position.set(baseX,-1,baseZ);}
+ else {const startPad=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(18,2,16),questMaterial));startPad.position.set(baseX,0,baseZ+29);questPlatforms.push(startPad);}
+ for(let i=0;i<32;i++){const a=i/32*Math.PI*2;const rock=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.7,12,8),towerStone));rock.position.set(baseX+Math.cos(a)*132,6,baseZ+Math.sin(a)*132);}
+ if(index===0){
+  showQuestMessage('QUEST 1 – HIMMELSPARKOUR: Springe über die Plattformen bis zum Portal!');
+  for(let i=0;i<9;i++){const p=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(13,2,11),questMaterial));p.position.set(baseX+Math.sin(i*.8)*17,1+i*.4,baseZ+15-i*12);questPlatforms.push(p);}
+  questGoal={x:baseX,z:baseZ-100};
+ }else if(index===1){
+  showQuestMessage('QUEST 2 – VERGESSENE HÖHLE: Finde den Weg durch die Felsen zum Ausgang!');
+  for(let i=0;i<18;i++){const side=i%2?1:-1;const rock=arenaAdd(new THREE.Mesh(new THREE.DodecahedronGeometry(7+Math.random()*4,1),rockMat));rock.position.set(baseX+side*(18+(i%3)*7),5,baseZ-12-i*8);rock.scale.y=1.5;}
+  questGoal={x:baseX,z:baseZ-105};
  }else{
-  showMessage("QUEST 3: DER ALTE TEMPEL – Überwinde die Hindernisse!");
-  for(let n=0;n<8;n++){
-   const b=qAdd(new THREE.Mesh(new THREE.BoxGeometry(16,2,3),mat(0x9b8060)));
-   b.position.set(0,4,-n*12);
-  }
+  showQuestMessage('QUEST 3 – ALTER TEMPEL: Weiche den Hindernissen aus und erreiche das Relikt!');
+  for(let i=0;i<9;i++){const b=arenaAdd(new THREE.Mesh(new THREE.BoxGeometry(20,2,3),towerStone));b.position.set(baseX+(i%2?13:-13),2,baseZ-10-i*11);}
+  questGoal={x:baseX,z:baseZ-110};
  }
- px=0;pz=12;
+ const goal=makeQuestPortal(questGoal.x,questGoal.z,0x7dff9a);goal.position.y=5;
 }
-function DodecaGeometrySafe(){return new THREE.DodecahedronGeometry(5,0)}
-function finishQuest(){
+function completeQuest(){
  if(activeQuest<0)return;
- questDone[activeQuest]=true;
- localStorage.setItem("we_quests",JSON.stringify(questDone));
- enemyStage=questDone.filter(Boolean).length;
- for(const e of enemies){
-  if(e.state==="alive"){
-   e.hp=enemyStage+1;e.maxHp=e.hp;
-   e.seg.forEach(s=>s.material.color.setHex(enemyColor()));
-  }
- }
- clearQuest();mode="world";activeQuest=-1;
- px=0;pz=0;py=0;
- showMessage("QUEST GESCHAFFT! Die Gegner sind jetzt stärker.");
- updateHUD();
+ questsDone[activeQuest]=true;localStorage.setItem('wormEscapeQuests',JSON.stringify(questsDone));
+ enemyStage=questsDone.filter(Boolean).length;
+ const colors=[0x3c9755,0xd8792e,0xc83b35,0x651d24];
+ for(const e of enemies){if(!e.dying){e.hp=enemyStage+1;e.maxHp=e.hp;e.speed=rand(3.2,5)*(1+enemyStage*.22);e.head.material.color.setHex(colors[Math.min(enemyStage,3)]);e.segments.forEach(seg=>seg.material.color.setHex(colors[Math.min(enemyStage,3)]));}}
+ clearQuestArena();questMode=false;activeQuest=-1;player.group.position.set(0,0,0);player.yaw=0;player.trail=[];player.lastX=null;
+ updateQuestHud();showQuestMessage('QUEST ABGESCHLOSSEN! Die Gegner sind stärker und schneller geworden.');
+ if(questsDone.every(Boolean))createSummitPortal();
 }
-function enterFinalPortal(){
- mode="boss";clearQuest();
- px=0;pz=0;py=0;
- const arena=new THREE.Mesh(new THREE.CylinderGeometry(100,100,3,64),mat(0x343d36));
- arena.position.y=-1.5;scene.add(arena);questObjects.push(arena);
- for(let i=0;i<40;i++){
-  const a=i/40*Math.PI*2;
-  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(2,3,18,8),stoneMat);
-  pillar.position.set(Math.cos(a)*95,9,Math.sin(a)*95);
-  scene.add(pillar);questObjects.push(pillar);
- }
- makeBoss();
- showMessage("DER ENDGEGNER: DER URWURM!");
- document.getElementById("bossbar").style.display="block";
+function updateQuestHud(){document.getElementById('questCount').textContent=questsDone.filter(Boolean).length+' / 3';document.getElementById('questLevel').textContent='Gegnerstufe '+(enemyStage+1);}
+function createSummitPortal(){
+ if(summitPortal)return;
+ summitPortal=new THREE.Group();
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(6,1,16,48),new THREE.MeshStandardMaterial({color:0x6bff83,emissive:0x27d84a,emissiveIntensity:2}));ring.position.y=6;summitPortal.add(ring);
+ const light=new THREE.PointLight(0x51ff70,90,90);light.position.y=7;summitPortal.add(light);
+ summitPortal.position.set(0,0,-18);scene.add(summitPortal);
+ landmarks.push({x:0,z:-18,type:'summit'});
+ showQuestMessage('DAS GIPFELPORTAL IST ERSCHIENEN!');
 }
-
-// Boss
-let boss=null;
-function makeBoss(){
- const g=new THREE.Group();scene.add(g);
- const parts=[];
- for(let i=0;i<22;i++){
-  const s=new THREE.Mesh(new THREE.SphereGeometry(i===0?9:7.2,24,18),mat(0x268d38,.4));
-  s.castShadow=true;g.add(s);parts.push(s);
- }
- boss={g,parts,x:0,z:-35,hp:100,maxHp:100,attack:2,phase:1,hitCooldown:0,warning:0};
+function interactPortal(){
+ if(questMode){if(questGoal&&Math.hypot(player.group.position.x-questGoal.x,player.group.position.z-questGoal.z)<17)completeQuest();return;}
+ if(bossMode)return;
+ for(const t of towers){if(Math.hypot(player.group.position.x-t.x,player.group.position.z-t.z)<24){startQuest(t.index);return;}}
+ if(questsDone.every(Boolean)&&Math.hypot(player.group.position.x,player.group.position.z+18)<18){startBossFight();return;}
+}
+function startBossFight(){
+ clearQuestArena();bossMode=true;questMode=false;player.group.position.set(1500,0,1500);player.yaw=0;player.trail=[];player.lastX=null;
+ const floor=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(105,105,3,80),new THREE.MeshStandardMaterial({color:0x283d30,roughness:.8})));floor.position.set(1500,-1.5,1500);
+ for(let i=0;i<36;i++){const a=i/36*Math.PI*2;const pillar=arenaAdd(new THREE.Mesh(new THREE.CylinderGeometry(2,3,18,8),towerStone));pillar.position.set(1500+Math.cos(a)*99,9,1500+Math.sin(a)*99);}
+ const worm=makeWorm('enemy');worm.group.position.set(1500,0,1460);worm.group.scale.setScalar(5.5);worm.speed=4;worm.hp=100;worm.bodySpacing=5.2;worm.trail=[];worm.lastX=null;worm.head.material=new THREE.MeshPhysicalMaterial({color:0x239b36,roughness:.3,clearcoat:.8});worm.segments.forEach(seg=>{seg.material=new THREE.MeshPhysicalMaterial({color:0x239b36,roughness:.3,clearcoat:.8});seg.scale.setScalar(5.5);});scene.add(worm.group);boss=worm;
+ document.getElementById('bossHud').style.display='block';document.getElementById('bossFill').style.width='100%';showQuestMessage('DER URWURM – Besiege den riesigen grünen Boss!');
 }
 function updateBoss(dt){
  if(!boss)return;
- const dx=px-boss.x,dz=pz-boss.z,dist=Math.hypot(dx,dz);
- boss.phase=boss.hp<30?3:(boss.hp<60?2:1);
- const speed=[0,5,8,12][boss.phase];
- boss.x+=(dx/(dist||1))*speed*dt;
- boss.z+=(dz/(dist||1))*speed*dt;
- const angle=Math.atan2(dx,dz);
- for(let i=0;i<boss.parts.length;i++){
-  const d=i*7.5;
-  boss.parts[i].position.set(boss.x-Math.sin(angle)*d,8+Math.sin(i*.55+performance.now()*.002)*2,boss.z-Math.cos(angle)*d);
- }
- boss.hitCooldown=Math.max(0,boss.hitCooldown-dt);
- boss.warning+=dt;
- if(dist<24 && boss.hitCooldown<=0){
-  if(invuln<=0){health-=1;invuln=1.3;showMessage("Der Urwurm hat dich getroffen!");}
-  boss.hitCooldown=2.3/boss.phase;
- }
- document.getElementById("bossfill").style.width=(boss.hp/boss.maxHp*100)+"%";
- if(boss.hp<=0){
-  boss.g.visible=false;boss=null;
-  mode="won";
-  document.getElementById("bossbar").style.display="none";
-  document.getElementById("overlay").style.display="flex";
-  document.querySelector(".panel").innerHTML="<h1>DU HAST GEWONNEN!</h1><p>Du hast den Urwurm besiegt und WORM ESCAPE abgeschlossen.</p><button onclick='location.reload()'>NOCHMAL SPIELEN</button>";
- }
+ const dx=player.group.position.x-boss.group.position.x,dz=player.group.position.z-boss.group.position.z,dist=Math.hypot(dx,dz);
+ const phase=boss.hp<30?3:(boss.hp<65?2:1);const speed=3+phase*1.8;
+ const target=Math.atan2(dx,-dz);let diff=((target-boss.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;boss.yaw+=clamp(diff,-1.5*dt,1.5*dt);
+ if(dist>14){boss.group.position.x+=Math.sin(boss.yaw)*speed*dt;boss.group.position.z-=Math.cos(boss.yaw)*speed*dt;}
+ updateBody(boss,dt);
+ boss.attackTimer=(boss.attackTimer||0)-dt;
+ if(dist<17&&boss.attackTimer<=0){damagePlayer();boss.attackTimer=phase===3?1.2:2.2;}
+ if(playerDash&&dist<24&&!playerDash.hitBoss){playerDash.hitBoss=true;boss.hp-=10;document.getElementById('bossFill').style.width=Math.max(0,boss.hp)+'%';}
+ if(boss.hp<=0){removeWormNow(boss);boss=null;bossMode=false;started=false;document.getElementById('bossHud').style.display='none';document.getElementById('start').style.display='flex';document.querySelector('#start h1').textContent='SIEG!';document.querySelector('#start p').textContent='Du hast den Urwurm besiegt und WORM ESCAPE abgeschlossen!';document.getElementById('startButton').textContent='NOCHMAL SPIELEN';document.getElementById('startButton').onclick=()=>location.reload();}
+}
+updateQuestHud();
+
+// =====================================================
+// GROSSE, VOLLFLÄCHIGE KARTE
+// =====================================================
+
+const mapPanel=document.getElementById('mapPanel');
+const mapCanvas=document.getElementById('mapCanvas');
+const ctx=mapCanvas.getContext('2d');
+
+function resizeMap(){
+ const d=Math.min(devicePixelRatio||1,2);
+ mapCanvas.width=innerWidth*d;
+ mapCanvas.height=innerHeight*d;
+ ctx.setTransform(d,0,0,d,0,0);
+ if(mapOpen)drawMap();
 }
 
-// Eingabe
-window.addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
- if(e.key.toLowerCase()==="e")toggleMap();
- if(e.key.toLowerCase()==="f")interact();
- if(e.code==="Space"){e.preventDefault();if(!jump){vy=15;jump=true;}}
-});
-window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-window.addEventListener("contextmenu",e=>e.preventDefault());
-window.addEventListener("mousedown",e=>{
- if(e.button===0){dashTime=.28;attackEnemies();}
- if(e.button===2)dodgeTime=.35;
- if(e.button===0){mouseDown=true;lastMouseX=e.clientX;}
-});
-window.addEventListener("mouseup",()=>mouseDown=false);
-window.addEventListener("mousemove",e=>{
- if(mouseDown){cameraAngle-=(e.clientX-lastMouseX)*.006;lastMouseX=e.clientX;}
-});
-window.addEventListener("wheel",e=>{cameraPitch=THREE.MathUtils.clamp(cameraPitch+e.deltaY*.0005,.25,1.1)});
-function attackEnemies(){
- const range=13;
- for(const e of enemies){
-  if(e.state!=="alive")continue;
-  if(Math.hypot(e.x-px,e.z-pz)<range){
-   e.hp--;
-   if(e.hp<=0)killEnemy(e);
+function drawMap(){
+ const w=innerWidth,h=innerHeight;
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle='#17251b';
+ ctx.fillRect(0,0,w,h);
+
+ const scale=Math.min(w,h)*.46/WORLD*mapZoom;
+ const cx=w/2+mapX,cy=h/2+mapY;
+
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.scale(scale,-scale);
+
+ ctx.beginPath();
+ ctx.arc(0,0,WORLD,0,Math.PI*2);
+ ctx.fillStyle='#405b3b';
+ ctx.fill();
+ ctx.strokeStyle='#a9b9a2';
+ ctx.lineWidth=4/scale;
+ ctx.stroke();
+
+ for(const p of landmarks){
+  ctx.beginPath();
+  if(p.type==='tree'){ctx.fillStyle='#1d713d';ctx.arc(p.x,p.z,2.5,0,Math.PI*2);ctx.fill();}
+  if(p.type==='rock'){ctx.fillStyle='#aaa99a';ctx.arc(p.x,p.z,2.5,0,Math.PI*2);ctx.fill();}
+  if(p.type==='ruin'){ctx.fillStyle='#c7bda1';ctx.fillRect(p.x-5,p.z-5,10,10);}
+  if(p.type==='mushroom'){ctx.fillStyle='#d36b52';ctx.arc(p.x,p.z,2,0,Math.PI*2);ctx.fill();}
+  if(p.type==='tower'){
+   ctx.fillStyle='#e7d69b';ctx.fillRect(p.x-10,p.z-10,20,20);
+   ctx.strokeStyle='#fff2c2';ctx.lineWidth=2/scale;ctx.strokeRect(p.x-10,p.z-10,20,20);
   }
  }
- if(mode==="boss"&&boss&&Math.hypot(boss.x-px,boss.z-pz)<22){
-  boss.hp-=10;
+
+ // Dorf
+ ctx.beginPath();
+ ctx.fillStyle='#b49a6a';
+ ctx.arc(0,0,30,0,Math.PI*2);
+ ctx.fill();
+ ctx.strokeStyle='#d8c38d';
+ ctx.lineWidth=2/scale;
+ ctx.stroke();
+
+ // Zaunkreis mit Toröffnung
+ ctx.beginPath();
+ ctx.strokeStyle='#775333';
+ ctx.lineWidth=3/scale;
+ ctx.arc(0,0,28,Math.PI*.05,Math.PI*.95);
+ ctx.stroke();
+
+ for(const p of pellets){
+  if(p.active){
+   ctx.beginPath();ctx.fillStyle='#ffe44b';
+   ctx.arc(p.x,p.z,3.5,0,Math.PI*2);ctx.fill();
+  }
  }
-}
-function interact(){
- if(mode==="boss"||mode==="won")return;
- if(mode==="quest"){
-  if(questGoal&&Math.hypot(px-questGoal.position.x,pz-questGoal.position.z)<12)finishQuest();
-  return;
+
+ // Spieler
+ ctx.beginPath();
+ ctx.fillStyle='#fff06a';
+ ctx.arc(player.group.position.x,player.group.position.z,6,0,Math.PI*2);
+ ctx.fill();
+
+ // Gegner
+ for(const e of enemies){
+  ctx.beginPath();ctx.fillStyle=['#3c9755','#d8792e','#c83b35','#651d24'][Math.min(enemyStage,3)];
+  ctx.arc(e.group.position.x,e.group.position.z,2.5,0,Math.PI*2);
+  ctx.fill();
  }
- for(const t of towers){
-  if(Math.hypot(px-t.x,pz-t.z)<24){startQuest(t.index);return;}
- }
- if(questDone.every(Boolean)&&Math.hypot(px,pz)<24){
-  enterFinalPortal();return;
- }
- if(Math.hypot(px,pz)<25&&questDone.every(Boolean)){
-  enterFinalPortal();
- }
+
+ ctx.restore();
+
+ ctx.fillStyle='white';
+ ctx.font='15px Arial';
+ ctx.fillText('Dorf: Mitte · Gold: Türme · Rot: Gegner · Gelb: Du und Heil-Pellets',20,h-25);
 }
 
-// Gipfelportal
-let summitPortal=null;
-function createSummitPortal(){
- if(summitPortal)return;
- const ring=new THREE.Mesh(new THREE.TorusGeometry(7,1,16,48),greenPortalMat);
- ring.position.set(0,groundY(0,0)+10,0);scene.add(ring);summitPortal=ring;
- const glow=new THREE.PointLight(0x54ff7c,8,90);glow.position.copy(ring.position);scene.add(glow);
+function toggleMap(){
+ mapOpen=!mapOpen;
+ mapPanel.style.display=mapOpen?'block':'none';
+ if(mapOpen)drawMap();
+}
+document.getElementById('closeMap').onclick=toggleMap;
+
+mapCanvas.addEventListener('mousedown',e=>{
+ mapDragging=true;mapLastX=e.clientX;mapLastY=e.clientY;
+});
+window.addEventListener('mouseup',()=>mapDragging=false);
+window.addEventListener('mousemove',e=>{
+ if(mapDragging&&mapOpen){
+  mapX+=e.clientX-mapLastX;mapY+=e.clientY-mapLastY;
+  mapLastX=e.clientX;mapLastY=e.clientY;
+  drawMap();
+ }
+});
+mapCanvas.addEventListener('wheel',e=>{
+ e.preventDefault();
+ mapZoom=clamp(mapZoom*(e.deltaY>0?.9:1.1),.5,5);
+ drawMap();
+},{passive:false});
+
+// =====================================================
+// KAMERA
+// =====================================================
+
+function updateCamera(dt){
+ if(performance.now()-lastMouseMove>2000){
+  const diff=((player.yaw-cameraYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+  cameraYaw+=diff*Math.min(1,dt*2.2);
+ }
+ const t=player.group.position;
+ const horizontal=Math.cos(cameraPitch)*cameraDistance;
+ const desired=new THREE.Vector3(
+  t.x-Math.sin(cameraYaw)*horizontal,
+  t.y+Math.sin(cameraPitch)*cameraDistance+4,
+  t.z+Math.cos(cameraYaw)*horizontal
+ );
+ camera.position.lerp(desired,Math.min(1,dt*4));
+ camera.lookAt(t.x,1,t.z);
 }
 
-// UI
-function showMessage(s){
- const el=document.getElementById("message");el.textContent=s;
- clearTimeout(showMessage.timer);
- showMessage.timer=setTimeout(()=>el.textContent="",3500);
-}
-function updateHUD(){
- document.getElementById("hearts").textContent="❤️".repeat(Math.max(0,health))+"🖤".repeat(Math.max(0,5-health));
- document.getElementById("energy").textContent="Ausdauer: "+Math.round(energy)+"%";
- document.getElementById("quests").textContent="Quests: "+questDone.filter(Boolean).length+" / 3";
- document.getElementById("enemyLevel").textContent="Gegnerstufe: "+(enemyStage+1);
- if(questDone.every(Boolean))createSummitPortal();
-}
-function gameOver(){
- mode="over";
- document.getElementById("overlay").style.display="flex";
- document.querySelector(".panel").innerHTML="<h1>GAME OVER</h1><p>Du wurdest besiegt.</p><button onclick='location.reload()'>ERNEUT VERSUCHEN</button>";
-}
-document.getElementById("start").onclick=()=>{
- document.getElementById("overlay").style.display="none";
+// =====================================================
+// START UND SPIELSCHLEIFE
+// =====================================================
+
+document.getElementById('startButton').onclick=()=>{
+ document.getElementById('start').style.display='none';
  started=true;
- showMessage("Finde die drei runden Türme. Betritt ihre Portale mit F.");
+ lastMouseMove=performance.now();
+ if(questsDone.every(Boolean))createSummitPortal();
+ updateQuestHud();
 };
 
-// Karte
-const map=document.getElementById("map");
-const mapcanvas=document.getElementById("mapcanvas");
-const mctx=mapcanvas.getContext("2d");
-function toggleMap(){
- if(mode!=="world")return;
- map.style.display=map.style.display==="block"?"none":"block";
- if(map.style.display==="block")drawMap();
-}
-function drawMap(){
- mapcanvas.width=innerWidth;mapcanvas.height=innerHeight;
- const w=mapcanvas.width,h=mapcanvas.height;
- mctx.fillStyle="#203525";mctx.fillRect(0,0,w,h);
- const scale=Math.min(w,h)/(WORLD*2.2),cx=w/2,cy=h/2;
- mctx.strokeStyle="#aebbb0";mctx.lineWidth=5;
- mctx.beginPath();mctx.arc(cx,cy,WORLD*scale,0,Math.PI*2);mctx.stroke();
- mctx.fillStyle="#7d8655";mctx.beginPath();mctx.arc(cx,cy,75*scale,0,Math.PI*2);mctx.fill();
- for(const t of towers){
-  mctx.fillStyle=questDone[t.index]?"#68e88b":"#e2c46a";
-  mctx.beginPath();mctx.arc(cx+t.x*scale,cy+t.z*scale,8,0,Math.PI*2);mctx.fill();
- }
- mctx.fillStyle="#fff";mctx.beginPath();mctx.arc(cx+px*scale,cy+pz*scale,7,0,Math.PI*2);mctx.fill();
- mctx.fillStyle="white";mctx.font="22px Arial";mctx.fillText("WORM ESCAPE – KARTE",25,40);
- mctx.fillText("Gelbe Punkte: Türme | Weiss: Du | Grün: erledigte Quests",25,72);
-}
-mapcanvas.addEventListener("click",()=>{map.style.display="none"});
-
-// Spielschleife
-const clock=new THREE.Clock();
-function update(dt){
- if(!started||mode==="over"||mode==="won")return;
- invuln=Math.max(0,invuln-dt);
- dashTime=Math.max(0,dashTime-dt);
- dodgeTime=Math.max(0,dodgeTime-dt);
- let forward=0,side=0;
- if(keys.w)forward++;
- if(keys.s)forward--;
- if(keys.a)side--;
- if(keys.d)side++;
- const moving=forward!==0||side!==0;
- const sprint=keys.shift&&energy>0&&moving;
- if(sprint)energy=Math.max(0,energy-27*dt);
- else energy=Math.min(100,energy+17*dt);
- const speed=sprint?30:18;
- const fx=Math.sin(cameraAngle),fz=Math.cos(cameraAngle);
- const rx=Math.cos(cameraAngle),rz=-Math.sin(cameraAngle);
- let mx=(fx*forward+rx*side),mz=(fz*forward+rz*side);
- const len=Math.hypot(mx,mz)||1;mx/=len;mz/=len;
- if(moving){
-  direction=Math.atan2(mx,mz);
-  const mult=dodgeTime>0?2.7:(dashTime>0?3:1);
-  px+=mx*speed*mult*dt;pz+=mz*speed*mult*dt;
- }
- // Quest-Arenen begrenzen
- if(mode==="quest"&&Math.hypot(px,pz)>78){px=questStart.x;pz=questStart.z;vy=0;showMessage("Versuch es nochmals!");}
- // Dish-Rand
- const r=Math.hypot(px,pz);
- if(mode==="world"&&r>WORLD-12){px*= (WORLD-12)/r;pz*=(WORLD-12)/r;}
- if(mode==="boss"&&r>90){px*=90/r;pz*=90/r;}
- const gy=mode==="world"?groundY(px,pz):0;
- py+=vy*dt;vy-=35*dt;
- if(py<gy){py=gy;vy=0;jump=false;}
- if(mode==="world")updateEnemies(dt);
- if(mode==="boss")updateBoss(dt);
- if(mode==="world"&&questDone.every(Boolean)&&!summitPortal)createSummitPortal();
- updateWorm();
- // Kamera folgt dem Wurm
- const target=new THREE.Vector3(px,py+3,pz);
- const dist=42;
- camera.position.set(
-  px-Math.sin(cameraAngle)*dist*Math.cos(cameraPitch),
-  py+dist*Math.sin(cameraPitch)+8,
-  pz-Math.cos(cameraAngle)*dist*Math.cos(cameraPitch)
- );
- camera.lookAt(target);
- updateHUD();
-}
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- update(dt);
+
+ if(started&&!gameOver&&!mapOpen){
+  updatePlayer(dt);
+  if(!questMode&&!bossMode){updateVillagers(dt);updateEnemies(dt);updatePellets(dt);}
+  if(questMode){
+   const oldY=player.group.position.y;
+   questVelocity-=24*dt;player.group.position.y+=questVelocity*dt;
+   let landed=false;
+   for(const platform of questPlatforms){
+    const dx=player.group.position.x-platform.position.x,dz=player.group.position.z-platform.position.z;
+    const top=platform.position.y+1;
+    if(Math.abs(dx)<platform.geometry.parameters.width/2+1&&Math.abs(dz)<platform.geometry.parameters.depth/2+1&&questVelocity<=0&&oldY>=top-.4&&player.group.position.y<=top){player.group.position.y=top;questVelocity=0;questJump=0;landed=true;}
+   }
+   if(activeQuest!==0&&player.group.position.y<0){player.group.position.y=0;questVelocity=0;questJump=0;}
+   if(activeQuest===0&&player.group.position.y< -5){player.group.position.set(questStartPoint.x,1,questStartPoint.z);questVelocity=0;questJump=0;showQuestMessage('Du bist heruntergefallen – versuche den Parkour erneut!');}
+   if(questGoal&&Math.hypot(player.group.position.x-questGoal.x,player.group.position.z-questGoal.z)<10)completeQuest();
+  }
+  if(bossMode){
+   player.group.position.y=Math.max(0,player.group.position.y);
+   updateBoss(dt);
+  }
+  updateCamera(dt);
+ }
  renderer.render(scene,camera);
+ if(mapOpen&&Math.random()<.08)drawMap();
 }
 animate();
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
+ resizeMap();
 });
+resizeMap();
 </script>
 </body>
 </html>
